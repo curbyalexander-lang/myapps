@@ -161,6 +161,7 @@ input[type=file]{font-size:15px;margin:6px 0 14px;max-width:100%}
 
  <fieldset>
   <legend>Camera and limits</legend>
+  <label class="f">Final image size<span>The size your VR platform expects. Always 2:1.</span><select id="size" data-k="size"><option value="6080x3040">6080 × 3040 (ThingLink and most VR platforms)</option><option value="4096x2048">4096 × 2048</option><option value="8192x4096">8192 × 4096</option></select></label>
   <label class="f">Viewer's height<select id="cam" data-k="cam"><option value="ground">A young child's eye level</option><option value="eye">Standing eye level</option><option value="high">Up high (rooftop or hilltop)</option><option value="air">In the air</option></select></label>
   <div class="checks">
    <label><input type="checkbox" data-k="c_nopeople" id="c_nopeople">No people in the scene</label>
@@ -243,7 +244,7 @@ pre.p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 "Atkins
   <h3>Before you build with it</h3>
   <ul class="notes">
    <li>Open the image in a 360° viewer or your WebXR scene and turn all the way around. The spot behind you should have no line or jump.</li>
-   <li>Check the size is exactly 2:1, such as 4096 × 2048. If it isn't, resize it rather than cropping, because cropping the sides breaks the seam.</li>
+   <li id="sizeCheck">Check the size is exactly 6080 × 3040. If it isn't, resize it rather than cropping, because cropping the sides breaks the seam.</li>
    <li>Look straight up and down. Some pinching is normal; smeared faces or text are not.</li>
    <li>The horizon should be level and sit across the middle of the image.</li>
   </ul>
@@ -276,8 +277,8 @@ const SUN={front:'in front of the viewer',right:"to the viewer's right",behind:'
 const CAM={ground:"low, at a young child's eye level (about 1 m above the ground)",eye:'at standing eye level (about 1.6 m above the ground)',high:'raised up, as if standing on a rooftop or hilltop',air:'high in the air with a wide view below'};
 const TOOLS={skybox:{name:'Skybox AI',by:'by Blockade Labs, made only for 360° images'},gemini:{name:'Gemini',by:"Google's Nano Banana image model"},chatgpt:{name:'ChatGPT',by:"OpenAI's image generator"},claude:{name:'Claude',by:'draws the backdrop with code'}};
 
-const SAMPLE={title:'Hill Country creek in spring',setting:'nature',place:'A shallow limestone creek in the Texas Hill Country: clear green water over flat rock ledges, bald cypress trees along the banks',use:'4th grade science: food chains in a local ecosystem',mood:'Calm and inviting, a place you want to explore',style:'illus',ref:'none',refNote:'',front:'The creek bending away downstream over a small waterfall',behind:'A rocky bluff with ferns and dripping springs',left:'Bald cypress trees with knobby roots at the water',right:'A grassy bank with bluebonnets and a live oak',sky:'Soft blue sky with a few puffy clouds',ground:'Flat limestone rock and ankle-deep water',time:'morning',weather:'partly',season:'spring',sun:'right',cam:'eye',c_nopeople:true,c_notext:true,c_openground:true,c_k12:true,c_accurate:true,words:'',avoid:'',t_skybox:true,t_gemini:true,t_chatgpt:true,t_claude:true,seriesName:'Hill Country habitats'};
-const BLANK={setting:'nature',style:'photo',ref:'none',time:'midday',weather:'clear',season:'none',sun:'front',cam:'eye',c_notext:true,c_k12:true,t_skybox:true,t_gemini:true,t_chatgpt:true,t_claude:true};
+const SAMPLE={title:'Hill Country creek in spring',setting:'nature',place:'A shallow limestone creek in the Texas Hill Country: clear green water over flat rock ledges, bald cypress trees along the banks',use:'4th grade science: food chains in a local ecosystem',mood:'Calm and inviting, a place you want to explore',style:'illus',ref:'none',refNote:'',front:'The creek bending away downstream over a small waterfall',behind:'A rocky bluff with ferns and dripping springs',left:'Bald cypress trees with knobby roots at the water',right:'A grassy bank with bluebonnets and a live oak',sky:'Soft blue sky with a few puffy clouds',ground:'Flat limestone rock and ankle-deep water',time:'morning',weather:'partly',season:'spring',sun:'right',cam:'eye',c_nopeople:true,c_notext:true,c_openground:true,c_k12:true,c_accurate:true,words:'',avoid:'',t_skybox:true,t_gemini:true,t_chatgpt:true,t_claude:true,seriesName:'Hill Country habitats',size:'6080x3040'};
+const BLANK={size:'6080x3040',setting:'nature',style:'photo',ref:'none',time:'midday',weather:'clear',season:'none',sun:'front',cam:'eye',c_notext:true,c_k12:true,t_skybox:true,t_gemini:true,t_chatgpt:true,t_claude:true};
 
 let store={cur:null,scenes:[],active:null,example:true},tab=null,picked=false,lastDel=null;
 try{const r=JSON.parse(localStorage.getItem('backdrop.v1'));if(r&&r.cur)store=Object.assign(store,r)}catch(e){}
@@ -326,8 +327,9 @@ function refLine(s,tool){
 function seriesLine(s,ctx){return s.seriesName?`This is scene ${ctx.i} of ${ctx.n} in a series called "${s.seriesName}". Keep the art style, color palette, camera height and quality of light the same across the series so every scene feels like one world.`:''}
 const placeText=s=>s.place||('A scene '+SETTING[s.setting]);
 
+const dims=s=>{const [w,h]=(s.size||'6080x3040').split('x');return {w,h,t:`${w} × ${h}`}};
 function longPrompt(s,tool,ctx){
- const L=[`Create a 360-degree equirectangular panorama to use as a skybox, the background of a VR scene. Make one image with a 2:1 aspect ratio${tool==='chatgpt'?' (for example 2048 × 1024 pixels)':', twice as wide as it is tall (for example 4096 × 2048)'}.`,'',`Scene: ${placeText(s)}${s.title?` ("${s.title}")`:''}.`,`Style: ${STY[s.style].p}.`];
+ const L=[`Create a 360-degree equirectangular panorama to use as a skybox, the background of a VR scene. Make one image at exactly ${dims(s).t} pixels, a 2:1 aspect ratio (twice as wide as it is tall). If you cannot make it that large, make it as large as you can while keeping exactly 2:1.`,'',`Scene: ${placeText(s)}${s.title?` ("${s.title}")`:''}.`,`Style: ${STY[s.style].p}.`];
  if(s.mood)L.push(`Mood: ${s.mood}.`);
  const d=dirLines(s);if(d.length)L.push('','Layout around the viewer (the center of the image is straight ahead):',...d);
  const lt=lightLine(s);L.push('');if(lt)L.push('Lighting: '+lt);
@@ -350,7 +352,7 @@ function skyboxPrompt(s,ctx){
  return p.join('. ')+'.';
 }
 function claudePrompt(s,ctx){
- const L=[`Write a single self-contained HTML file that draws a 360-degree equirectangular skybox on a 4096 × 2048 canvas (2:1) and has a button to download it as a PNG. Show a scaled-down preview on the page too.`,'',`Scene: ${placeText(s)}${s.title?` ("${s.title}")`:''}.`,`Style: ${STY[s.style].p}. Build everything from shapes, gradients and repeated elements; use no photographs or outside images.`];
+ const L=[`Write a single self-contained HTML file that draws a 360-degree equirectangular skybox on a ${dims(s).t} canvas (2:1) and has a button to download it as a PNG. Show a scaled-down preview on the page too.`,'',`Scene: ${placeText(s)}${s.title?` ("${s.title}")`:''}.`,`Style: ${STY[s.style].p}. Build everything from shapes, gradients and repeated elements; use no photographs or outside images.`];
  if(s.mood)L.push(`Mood: ${s.mood}.`);
  L.push('','Map directions onto the image: x = 50% is straight ahead, 75% is right, 25% is left, and both edges are behind. y = 50% is the horizon, the top edge is straight up and the bottom edge is straight down.');
  const d=dirLines(s);if(d.length)L.push('Layout:',...d);
@@ -369,12 +371,12 @@ function blocks(s,tool,ctx){
  return [{h:'Prompt',t:longPrompt(s,tool,ctx)}];
 }
 function notes(s,tool){
- const ref=s.ref!=='none';
+ const ref=s.ref!=='none',sz=dims(s).t,up=`Before uploading, resize the image to ${sz} in an image editor such as Adobe Express. Keep it 2:1 and don't crop.`;
  const n={
-  skybox:['Open Skybox AI at blockadelabs.com, paste the prompt and pick the style named above.','Keep prompts short there. The style menu does the work that a long style description does elsewhere.','It does not always put things in the exact direction you name. Generate a few versions and keep the best.',ref?'Your photo can only be described in words here unless your plan offers image upload or remix.':'Download the equirectangular image, not a cubemap, unless your scene needs one.'],
-  gemini:[ref?'Attach your photo first, then paste the prompt.':'Paste the prompt into Gemini and ask it to create an image.','There is no 2:1 size option. If the image comes back wider (21:9) or narrower, reply "Return this at exactly 2:1," or resize it to 2:1 yourself.','Resize rather than crop: cutting the sides breaks the seam behind the viewer.','To fix one part, ask for that change only, such as "Make the sky at the top edge plain blue."'],
-  chatgpt:[ref?'Attach your photo first, then paste the prompt.':'Paste the prompt into ChatGPT.','If the image comes back square, reply "Make it exactly 2:1, 2048 × 1024, same scene, still equirectangular."',s.seriesName?'Make every scene of the series in this same chat so the look stays consistent.':'Ask for small fixes in the same chat instead of starting over.','Check the seam in a 360° viewer. If the edges do not match, ask it to make the left and right edges continuous.'],
-  claude:['Paste the prompt into Claude. It writes a small web page that draws your skybox.','Open the page and press Download PNG. That PNG is your skybox.','Ask for changes in plain words, such as "make the hills taller" or "add three more trees on the left."','Claude cannot make photographs, so save it for flat, line, pixel or low-poly looks.']};
+  skybox:['Open Skybox AI at blockadelabs.com, paste the prompt and pick the style named above.','Keep prompts short there. The style menu does the work that a long style description does elsewhere.','It does not always put things in the exact direction you name. Generate a few versions and keep the best.',ref?'Your photo can only be described in words here unless your plan offers image upload or remix.':'Download the equirectangular image, not a cubemap, unless your scene needs one.',`Download at the largest size your plan allows, then resize it to ${sz} if it doesn't match.`],
+  gemini:[ref?'Attach your photo first, then paste the prompt.':'Paste the prompt into Gemini and ask it to create an image.','There is no 2:1 size option. If the image comes back wider (21:9) or narrower, reply "Return this at exactly 2:1," or resize it to 2:1 yourself.',`Gemini's images come out smaller than ${sz}. ${up}`,'To fix one part, ask for that change only, such as "Make the sky at the top edge plain blue."'],
+  chatgpt:[ref?'Attach your photo first, then paste the prompt.':'Paste the prompt into ChatGPT.','If the image comes back square, reply "Make it exactly 2:1, 2048 × 1024, same scene, still equirectangular."',s.seriesName?'Make every scene of the series in this same chat so the look stays consistent.':'Ask for small fixes in the same chat instead of starting over.','Check the seam in a 360° viewer. If the edges do not match, ask it to make the left and right edges continuous.',`ChatGPT's images come out smaller than ${sz}. ${up}`],
+  claude:['Paste the prompt into Claude. It writes a small web page that draws your skybox.',`Open the page and press Download PNG. That PNG is your skybox, already ${sz}.`,'Ask for changes in plain words, such as "make the hills taller" or "add three more trees on the left."','Claude cannot make photographs, so save it for flat, line, pixel or low-poly looks.']};
  return n[tool];
 }
 
@@ -456,6 +458,7 @@ function render(){
  $('#prompts').innerHTML=bl.map((b,i)=>`<div class="pblock" style="margin-bottom:${i<bl.length-1?10:0}px"><div class="phead"><h3>${esc(b.h)}</h3><span class="n">${b.t.length} characters</span><button class="btn sm" type="button" data-copy="${i}">Copy</button></div><pre class="p" id="p${i}"></pre></div>`).join('');
  bl.forEach((b,i)=>$('#p'+i).textContent=b.t);
  $$('[data-copy]').forEach(b=>b.onclick=()=>copyText(bl[+b.dataset.copy].t,b));
+ $('#sizeCheck').textContent=`Check the size is exactly ${dims(s).t}. If it isn't, resize it rather than cropping, because cropping the sides breaks the seam.`;
  $('#notes').innerHTML=notes(s,tab).map(n=>`<li>${esc(n)}</li>`).join('');
  $('#copyAll').hidden=!store.scenes.length;
  $('#copyAll').textContent=`Copy ${TOOLS[tab].name} prompts for all ${store.scenes.length} saved scene${store.scenes.length===1?'':'s'}`;
@@ -470,7 +473,7 @@ $('#f').addEventListener('change',later);
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;picked=true;render()});
 $('#refFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#thumbImg').src=r.result;$('#thumb').hidden=false};r.readAsDataURL(f)});
 $('#saveBtn').onclick=()=>{const s=read();if(store.active){const x=store.scenes.find(y=>y.id===store.active);if(x)x.state=s}else{const id='s'+Date.now();store.scenes.push({id,state:s});store.active=id}persist();renderSeries();render();$('#status').textContent='Saved.'};
-$('#newBtn').onclick=()=>{const k=read();store.active=null;apply({...BLANK,seriesName:k.seriesName,style:k.style,cam:k.cam,t_skybox:k.t_skybox,t_gemini:k.t_gemini,t_chatgpt:k.t_chatgpt,t_claude:k.t_claude,c_nopeople:k.c_nopeople,c_notext:k.c_notext,c_openground:k.c_openground,c_k12:k.c_k12});$('#thumb').hidden=true;$('#exNote').hidden=true;renderSeries();render();$('#status').textContent='New scene. Style and limits carried over.';$('#title').focus()};
+$('#newBtn').onclick=()=>{const k=read();store.active=null;apply({...BLANK,seriesName:k.seriesName,style:k.style,cam:k.cam,size:k.size,t_skybox:k.t_skybox,t_gemini:k.t_gemini,t_chatgpt:k.t_chatgpt,t_claude:k.t_claude,c_nopeople:k.c_nopeople,c_notext:k.c_notext,c_openground:k.c_openground,c_k12:k.c_k12});$('#thumb').hidden=true;$('#exNote').hidden=true;renderSeries();render();$('#status').textContent='New scene. Style and limits carried over.';$('#title').focus()};
 $('#sceneList').addEventListener('click',e=>{
  const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
  if(o){const x=store.scenes.find(y=>y.id===o.dataset.open);if(x){store.active=x.id;apply(x.state);$('#exNote').hidden=true;renderSeries();render();$('#status').textContent=''}}
@@ -480,6 +483,7 @@ $('#copyAll').onclick=e=>{const n=store.scenes.length;const t=store.scenes.map((
 $('#exBtn').onclick=()=>{store.active=null;apply({...SAMPLE});$('#exNote').hidden=false;$('#thumb').hidden=true;renderSeries();render()};
 $('#blankBtn').onclick=()=>{store.active=null;apply({...BLANK});$('#exNote').hidden=true;$('#thumb').hidden=true;renderSeries();render()};
 const ro=new ResizeObserver(()=>draw(read()));ro.observe(fig);
+if(!store.cur.size)store.cur.size='6080x3040';
 apply(store.cur);$('#exNote').hidden=!store.example;renderSeries();render();
 }
 </script>
