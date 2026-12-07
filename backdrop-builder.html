@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backdrop Builder</title>
+<meta name="claude:search" content="A prompt builder for 360-degree skybox backdrops used in VR and WebXR scenes. Students describe a place, pick an art style, add a reference photo and say what sits in front, behind, left and right, and the page writes a ready-to-paste prompt for Skybox AI, Gemini, ChatGPT or Claude and recommends the best tool. A live equirectangular map previews the 2:1 panorama layout, and scenes can be saved as a series.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday classroom tool, clear and encouraging
+   IDEA a surveyor's panorama chart: the 2:1 sphere unrolled, with directions marked
+   PICTURE live equirectangular map of the student's skybox (sky, terrain, sun, seam)
+   COLOUR white ground, cobalt sky band, sunrise coral accent for seams and the pick
+   TYPE Archivo display + Atkinson Hyperlegible text
+   LAYOUT cobalt band with title and map full width; form left, sticky prompt panel right; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1520);--ink:light-dark(#14202e,#e6edf5);--soft:light-dark(#5a6878,#9fb0c2);--sky:light-dark(#1d5fd1,#16408f);--panel:light-dark(#f1f5fc,#152031);--line:light-dark(#d3dceb,#2a3a52);--coral:#ff6b3d;--coralInk:light-dark(#c2410c,#ff9a74);--field:light-dark(#ffffff,#0f1826)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sky);color:#fff;padding-block:clamp(22px,3vw,40px) clamp(18px,2.5vw,32px)}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head h1{font-size:clamp(32px,4.4vw,48px);font-weight:800}
+.head p{margin:6px 0 0;max-width:60ch;color:#dfe9ff}
+.hbtn{display:flex;gap:8px;flex-wrap:wrap}
+.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.7);color:#fff;border-radius:8px;padding:10px 14px;min-height:44px}
+.ghost:hover{background:rgba(255,255,255,.12)}
+.pano{position:relative;aspect-ratio:2/1;border-radius:12px;overflow:hidden;background:#cfe0f7;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.pano svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pano text{paint-order:stroke;stroke:rgba(255,255,255,.88);stroke-width:4px;fill:#0e1a2b;font:700 14px "Atkinson Hyperlegible",system-ui,sans-serif}
+.cap{margin:10px 0 0;color:#dfe9ff;font-size:15px}
+.legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.legend div{background:rgba(255,255,255,.1);border-radius:8px;padding:8px 10px;font-size:14px;color:#f2f6ff}
+.legend b{display:block;font-size:13px;color:#fff}
+@media(max-width:600px){.legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h1>Backdrop Builder</h1>
+    <p>Plan a 360° skybox backdrop and get a ready-to-paste prompt for the AI image tool that will make it best.</p>
+   </div>
+   <div class="hbtn">
+    <button class="ghost" id="exBtn" type="button">Load example</button>
+    <button class="ghost" id="blankBtn" type="button">Start blank</button>
+   </div>
+  </div>
+  <div class="pano" id="pano" role="img" aria-label="Rough map of the skybox as a 2:1 equirectangular panorama"><svg id="panoSvg"></svg></div>
+  <p class="cap">A rough map of your skybox, not the final picture. The middle is straight ahead, and the left and right edges meet behind the viewer, so they must match.</p>
+  <div class="legend" id="legend"></div>
+ </div>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);display:none;padding:10px 16px;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+.bar a{color:var(--bg);font-weight:700;white-space:nowrap}
+@media(max-width:899px){.bar{display:flex}}
+.work{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:28px;align-items:start;padding-block:28px 56px}
+@media(max-width:899px){.work{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:18px 18px 8px;margin:0 0 18px}
+legend{font:800 20px/1.1 Archivo,system-ui,sans-serif;letter-spacing:-.02em;padding:0 6px}
+.hint{color:var(--soft);font-size:14px;margin:0 0 12px}
+label.f{display:block;margin-bottom:14px;font-weight:700;font-size:15px}
+label.f span{display:block;font-weight:400;color:var(--soft);font-size:14px}
+input[type=text],select,textarea{display:block;width:100%;margin-top:6px;background:var(--field);border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+textarea{resize:vertical;min-height:72px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+.styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.sty{position:relative;display:block;border:1.5px solid var(--line);border-radius:10px;background:var(--field);cursor:pointer;overflow:hidden}
+.sty input{position:absolute;opacity:0}
+.sty i{display:block;height:58px}
+.sty b{display:block;padding:7px 9px 9px;font-size:14px;line-height:1.25}
+.sty:has(input:checked){border-color:var(--coral);box-shadow:0 0 0 2px var(--coral)}
+.sty:has(input:focus-visible){outline:3px solid var(--coral);outline-offset:2px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--field);border-radius:999px;padding:9px 14px;min-height:44px;cursor:pointer;font-size:15px}
+.chip:has(input:checked){border-color:var(--coral);background:color-mix(in srgb,var(--coral) 12%,var(--field))}
+.chip input{accent-color:var(--coral);width:18px;height:18px;margin:0}
+.checks{display:grid;gap:4px;margin:4px 0 14px}
+.checks label{display:flex;gap:10px;align-items:flex-start;min-height:40px;padding-top:6px;cursor:pointer}
+.checks input{accent-color:var(--coral);width:20px;height:20px;margin:2px 0 0;flex:none}
+.thumb{display:flex;gap:12px;align-items:center;margin:0 0 14px;font-size:14px;color:var(--soft)}
+.thumb img{width:160px;max-width:45%;aspect-ratio:2/1;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+input[type=file]{font-size:15px;margin:6px 0 14px;max-width:100%}
+</style>
+<div class="bar" id="bar"><span id="barTxt">Best fit</span><a href="#out">See prompt</a></div>
+<main class="wrap work">
+<form id="f" autocomplete="off" onsubmit="return false">
+
+ <fieldset>
+  <legend>The place</legend>
+  <p class="hint" id="exNote">Example scene loaded. Change anything.</p>
+  <label class="f">Scene name<span>A short title so you can find it later.</span><input type="text" id="title" data-k="title"></label>
+  <label class="f">Kind of place
+   <select id="setting" data-k="setting">
+    <option value="nature">Outdoors in nature</option><option value="city">City or town</option><option value="indoor">Inside a room or building</option><option value="underwater">Underwater</option><option value="space">Outer space or another planet</option><option value="historical">A real place in the past</option><option value="fantasy">An imagined or fantasy world</option><option value="micro">Microscopic or inside something</option>
+   </select></label>
+  <label class="f">Describe the place<span>Where is it? What is it made of? What makes it this place and not another?</span><textarea id="place" data-k="place" rows="3"></textarea></label>
+  <label class="f">What it's for<span>Class, grade, or project. Helps the AI pitch the detail right.</span><input type="text" id="use" data-k="use"></label>
+  <label class="f">Mood<span>How should it feel to stand here?</span><input type="text" id="mood" data-k="mood"></label>
+ </fieldset>
+
+ <fieldset>
+  <legend>Style</legend>
+  <div class="styles" id="styles"></div>
+ </fieldset>
+
+ <fieldset>
+  <legend>Reference photo</legend>
+  <div class="opts" id="refOpts">
+   <label class="chip"><input type="radio" name="ref" value="none" data-k="ref">No photo</label>
+   <label class="chip"><input type="radio" name="ref" value="place" data-k="ref">A photo of the real place</label>
+   <label class="chip"><input type="radio" name="ref" value="pano" data-k="ref">A 360° photo to restyle</label>
+   <label class="chip"><input type="radio" name="ref" value="style" data-k="ref">A picture whose look I want</label>
+  </div>
+  <div id="refMore">
+   <label class="f">What should the AI take from it?<span>For example: "the red barn and the windmill", or "only the colors".</span><input type="text" id="refNote" data-k="refNote"></label>
+   <label class="f" for="refFile">Preview your photo here (optional)<span>It stays in this browser. Attach the same photo in the AI tool.</span></label>
+   <input type="file" id="refFile" accept="image/*">
+   <div class="thumb" id="thumb" hidden><img id="thumbImg" alt="Your reference photo"><span>Remember to attach this photo when you paste the prompt.</span></div>
+  </div>
+ </fieldset>
+
+ <fieldset>
+  <legend>What's around the viewer</legend>
+  <p class="hint">Fill in what you know. Blank directions are left to the AI.</p>
+  <div class="two">
+   <label class="f">In front<input type="text" id="front" data-k="front"></label>
+   <label class="f">Behind<input type="text" id="behind" data-k="behind"></label>
+   <label class="f">To the left<input type="text" id="left" data-k="left"></label>
+   <label class="f">To the right<input type="text" id="right" data-k="right"></label>
+   <label class="f">Overhead<input type="text" id="sky" data-k="sky"></label>
+   <label class="f">Underfoot<input type="text" id="ground" data-k="ground"></label>
+  </div>
+ </fieldset>
+
+ <fieldset>
+  <legend>Light and weather</legend>
+  <div class="two">
+   <label class="f">Time of day<select id="time" data-k="time"><option value="dawn">Dawn</option><option value="morning">Morning</option><option value="midday">Midday</option><option value="golden">Sunset</option><option value="night">Night</option><option value="none">Doesn't apply</option></select></label>
+   <label class="f">Weather<select id="weather" data-k="weather"><option value="clear">Clear</option><option value="partly">A few clouds</option><option value="overcast">Overcast</option><option value="rain">Light rain</option><option value="snow">Snowing</option><option value="fog">Foggy</option></select></label>
+   <label class="f">Season<select id="season" data-k="season"><option value="none">Doesn't matter</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
+   <label class="f">Where the sun or moon is<select id="sun" data-k="sun"><option value="front">In front</option><option value="right">To the right</option><option value="behind">Behind</option><option value="left">To the left</option><option value="overhead">Overhead</option></select></label>
+  </div>
+ </fieldset>
+
+ <fieldset>
+  <legend>Camera and limits</legend>
+  <label class="f">Viewer's height<select id="cam" data-k="cam"><option value="ground">A young child's eye level</option><option value="eye">Standing eye level</option><option value="high">Up high (rooftop or hilltop)</option><option value="air">In the air</option></select></label>
+  <div class="checks">
+   <label><input type="checkbox" data-k="c_nopeople" id="c_nopeople">No people in the scene</label>
+   <label><input type="checkbox" data-k="c_notext" id="c_notext">No words, signs or logos</label>
+   <label><input type="checkbox" data-k="c_openground" id="c_openground">Keep the ground near the viewer clear (I'll place 3D objects there)</label>
+   <label><input type="checkbox" data-k="c_k12" id="c_k12">Suitable for K-12 students</label>
+   <label><input type="checkbox" data-k="c_accurate" id="c_accurate">Must be accurate for a real place, time or living things</label>
+  </div>
+  <label class="f">Words that must appear<span>Only if the scene needs a sign or label. Leave blank otherwise.</span><input type="text" id="words" data-k="words"></label>
+  <label class="f">Anything else to avoid<input type="text" id="avoid" data-k="avoid"></label>
+ </fieldset>
+
+ <fieldset>
+  <legend>Tools you can use</legend>
+  <p class="hint">Uncheck any your school or account doesn't allow. They won't be recommended.</p>
+  <div class="opts">
+   <label class="chip"><input type="checkbox" data-k="t_skybox" id="t_skybox">Skybox AI</label>
+   <label class="chip"><input type="checkbox" data-k="t_gemini" id="t_gemini">Gemini</label>
+   <label class="chip"><input type="checkbox" data-k="t_chatgpt" id="t_chatgpt">ChatGPT</label>
+   <label class="chip"><input type="checkbox" data-k="t_claude" id="t_claude">Claude</label>
+  </div>
+ </fieldset>
+
+<style>
+.series ol{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.series li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--field);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px}
+.series li.on{border-color:var(--coral)}
+.series li span{font-weight:700}
+.series li small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+.btn{border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 14px;min-height:44px;font-weight:700}
+.btn.alt{background:transparent;color:var(--ink)}
+.btn.sm{min-height:40px;padding:6px 12px;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+.status{font-size:14px;color:var(--soft)}
+.linkbtn{background:none;border:0;color:var(--coralInk);font-weight:700;text-decoration:underline;padding:4px;min-height:32px}
+</style>
+ <fieldset class="series">
+  <legend>Series</legend>
+  <p class="hint">Building several backdrops for one world? Name the series and save each scene. Every prompt then asks for a matching look.</p>
+  <label class="f">Series name<input type="text" id="seriesName" data-k="seriesName"></label>
+  <ol id="sceneList"></ol>
+  <div class="row">
+   <button class="btn" type="button" id="saveBtn">Save scene to series</button>
+   <button class="btn alt" type="button" id="newBtn">New scene</button>
+   <span class="status" id="status" aria-live="polite"></span>
+  </div>
+ </fieldset>
+</form>
+
+<style>
+.out{display:grid;gap:16px}
+@media(min-width:900px){.out{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding-bottom:4px}}
+.rec{border-radius:12px;background:var(--ink);color:var(--bg);padding:18px}
+.rec small{display:block;font-size:14px;opacity:.8}
+.rec h2{font-size:clamp(30px,3.4vw,40px);margin:4px 0 2px}
+.rec .by{font-size:15px;opacity:.85;margin:0 0 10px}
+.rec ul{margin:0;padding-left:20px;display:grid;gap:4px;font-size:15px}
+.rec .warn{margin:10px 0 0;font-size:14px;opacity:.9}
+.rec .also{margin:12px 0 0;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--bg) 30%,transparent);font-size:15px}
+.rec mark{background:var(--coral);color:#1a0d06;border-radius:4px;padding:1px 6px;font-weight:700}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{border:1.5px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;min-height:44px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.tab[aria-selected=true]{background:var(--sky);border-color:var(--sky);color:#fff}
+.tab .dot{width:9px;height:9px;border-radius:50%;background:var(--coral)}
+.tab.off{opacity:.55}
+.pblock{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.phead h3{font-size:18px}
+.phead .n{font-size:13px;color:var(--soft);white-space:nowrap}
+pre.p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:12px;max-height:420px;overflow:auto}
+.notes{margin:0;padding-left:20px;font-size:15px;display:grid;gap:4px}
+.check h3{font-size:18px;margin-bottom:6px}
+</style>
+<aside class="out" id="out" aria-label="Recommendation and prompt">
+ <div class="rec" id="rec"></div>
+ <div class="tabs" role="tablist" id="tabs"></div>
+ <div id="prompts"></div>
+ <div class="pblock"><h3 style="font-size:18px;margin-bottom:6px">How to use it</h3><ul class="notes" id="notes"></ul></div>
+ <div class="pblock check">
+  <h3>Before you build with it</h3>
+  <ul class="notes">
+   <li>Open the image in a 360° viewer or your WebXR scene and turn all the way around. The spot behind you should have no line or jump.</li>
+   <li>Check the size is exactly 2:1, such as 4096 × 2048. If it isn't, resize it rather than cropping, because cropping the sides breaks the seam.</li>
+   <li>Look straight up and down. Some pinching is normal; smeared faces or text are not.</li>
+   <li>The horizon should be level and sit across the middle of the image.</li>
+  </ul>
+ </div>
+ <div class="row"><button class="btn alt" type="button" id="copyAll">Copy prompts for the whole series</button></div>
+</aside>
+</main>
+
+<script>
+{
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const STYLES=[
+ {id:'photo',name:'Realistic photo',bg:'linear-gradient(#4f8fe0,#cfe6fb 50%,#6b8f4e 50%,#3f5f33)',p:'photorealistic, as if captured with a professional 360 camera, natural light, sharp detail and true-to-life colors',sb:'a realistic or photographic style'},
+ {id:'illus',name:'Storybook illustration',bg:'radial-gradient(circle at 72% 30%,#fff3c4 0 11%,transparent 12%),linear-gradient(#8ec5f0,#e6f3fb 52%,#8cc46a 52%,#5d9a45)',p:"children's storybook illustration, soft hand-painted textures, warm friendly colors and clear, readable shapes",sb:'a storybook or illustrated style'},
+ {id:'painterly',name:'Painting',bg:'repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 3px,transparent 3px 9px),linear-gradient(#7aa6d8,#f3d9b8 50%,#94a86b 50%,#6c7f4a)',p:'a painted landscape with visible brushwork, like a watercolor or oil painting',sb:'a painterly, oil or watercolor style'},
+ {id:'vector',name:'Flat vector graphic',bg:'linear-gradient(#3b7ddd 0 30%,#7fb3f0 30% 50%,#4caf6a 50% 72%,#2e7d4a 72%)',p:'flat vector graphic style: clean geometric shapes, solid color fills, a limited palette, no photographic texture',sb:'a flat, digital or vector-like style'},
+ {id:'lowpoly',name:'Low-poly 3D',bg:'linear-gradient(160deg,#9ccaf2 0 44%,transparent 44%),linear-gradient(20deg,#5d9e57 0 50%,#3f7a3d 50%)',p:'low-poly 3D render: faceted geometric surfaces, flat-shaded polygons and soft even lighting',sb:'a low-poly or 3D-render style'},
+ {id:'anime',name:'Anime background',bg:'radial-gradient(ellipse at 30% 28%,#fff 0 9%,transparent 10%),linear-gradient(#2a7cf0,#9fd7ff 50%,#4fc07a 50%,#2f9a5a)',p:'anime background art: cel-shaded, vivid saturated sky, crisp edges and bright clouds',sb:'an anime or cel-shaded style'},
+ {id:'pixel',name:'Pixel art',bg:'repeating-linear-gradient(90deg,rgba(0,0,0,.1) 0 6px,transparent 6px 12px),repeating-linear-gradient(0deg,rgba(0,0,0,.1) 0 6px,transparent 6px 12px),linear-gradient(#3b6fd8 0 50%,#4d9e44 50%)',p:'retro pixel art with visible square pixels and a limited palette',sb:'a pixel-art or retro game style'},
+ {id:'line',name:'Line drawing',bg:'linear-gradient(transparent 48%,#222 48% 52%,transparent 52%),radial-gradient(circle at 70% 30%,transparent 0 9%,#222 9% 11%,transparent 11%),#fff',p:'black line art on white, like a coloring page: clean outlines, no shading or color',sb:'a sketch or line-art style'}];
+const STY=Object.fromEntries(STYLES.map(s=>[s.id,s]));
+$('#styles').innerHTML=STYLES.map(s=>`<label class="sty"><input type="radio" name="style" value="${s.id}" data-k="style"><i style="background:${s.bg}"></i><b>${s.name}</b></label>`).join('');
+
+const SETTING={nature:'outdoors in nature',city:'a city or town',indoor:'inside a room or building',underwater:'underwater',space:'outer space or the surface of another planet',historical:'a real place in the past',fantasy:'an imagined fantasy world',micro:'a microscopic world, as if shrunk inside something tiny'};
+const TIME={dawn:'at dawn, with pink and orange light low on the horizon',morning:'in the morning, with fresh soft light',midday:'at midday, with a bright high sun',golden:'at sunset, with warm golden light and long shadows',night:'at night, under a dark sky',none:''};
+const WEATHER={clear:'clear sky',partly:'a few scattered clouds',overcast:'overcast sky with soft, even light',rain:'light rain and wet surfaces',snow:'gently falling snow',fog:'low fog softening the distance'};
+const SUN={front:'in front of the viewer',right:"to the viewer's right",behind:'behind the viewer',left:"to the viewer's left",overhead:'high overhead'};
+const CAM={ground:"low, at a young child's eye level (about 1 m above the ground)",eye:'at standing eye level (about 1.6 m above the ground)',high:'raised up, as if standing on a rooftop or hilltop',air:'high in the air with a wide view below'};
+const TOOLS={skybox:{name:'Skybox AI',by:'by Blockade Labs, made only for 360° images'},gemini:{name:'Gemini',by:"Google's Nano Banana image model"},chatgpt:{name:'ChatGPT',by:"OpenAI's image generator"},claude:{name:'Claude',by:'draws the backdrop with code'}};
+
+const SAMPLE={title:'Hill Country creek in spring',setting:'nature',place:'A shallow limestone creek in the Texas Hill Country: clear green water over flat rock ledges, bald cypress trees along the banks',use:'4th grade science: food chains in a local ecosystem',mood:'Calm and inviting, a place you want to explore',style:'illus',ref:'none',refNote:'',front:'The creek bending away downstream over a small waterfall',behind:'A rocky bluff with ferns and dripping springs',left:'Bald cypress trees with knobby roots at the water',right:'A grassy bank with bluebonnets and a live oak',sky:'Soft blue sky with a few puffy clouds',ground:'Flat limestone rock and ankle-deep water',time:'morning',weather:'partly',season:'spring',sun:'right',cam:'eye',c_nopeople:true,c_notext:true,c_openground:true,c_k12:true,c_accurate:true,words:'',avoid:'',t_skybox:true,t_gemini:true,t_chatgpt:true,t_claude:true,seriesName:'Hill Country habitats'};
+const BLANK={setting:'nature',style:'photo',ref:'none',time:'midday',weather:'clear',season:'none',sun:'front',cam:'eye',c_notext:true,c_k12:true,t_skybox:true,t_gemini:true,t_chatgpt:true,t_claude:true};
+
+let store={cur:null,scenes:[],active:null,example:true},tab=null,picked=false,lastDel=null;
+try{const r=JSON.parse(localStorage.getItem('backdrop.v1'));if(r&&r.cur)store=Object.assign(store,r)}catch(e){}
+if(!store.cur)store.cur={...SAMPLE};
+const persist=()=>{try{localStorage.setItem('backdrop.v1',JSON.stringify(store))}catch(e){}};
+
+function read(){const s={};for(const el of $$('[data-k]')){const k=el.dataset.k;if(el.type==='checkbox')s[k]=el.checked;else if(el.type==='radio'){if(el.checked)s[k]=el.value}else s[k]=el.value.trim()}return s}
+function apply(s){for(const el of $$('[data-k]')){const k=el.dataset.k;if(el.type==='checkbox')el.checked=!!s[k];else if(el.type==='radio')el.checked=s[k]===el.value;else el.value=s[k]??''}}
+
+/* ---------- recommendation ---------- */
+function recommend(s){
+ const sc={skybox:0,gemini:0,chatgpt:0,claude:0},why={skybox:[],gemini:[],chatgpt:[],claude:[]};
+ const add=(t,p,r)=>{sc[t]+=p;if(r)why[t].push([p,r])};
+ const st=s.style;
+ add('skybox',2,'Made only for 360° panoramas, so the 2:1 shape and matching edges come out right without extra instructions');
+ add('gemini',-1,'Has no 2:1 size option, so you may need to ask again or resize the result');
+ if(st==='photo'){add('gemini',3,'Strong at photorealistic scenes');add('chatgpt',2,'Strong at photorealistic scenes when the prompt is detailed');add('skybox',1,'Offers realistic styles');add('claude',-8,'Cannot make photographs; it draws with code')}
+ if(['illus','painterly','anime'].includes(st)){add('skybox',3,'Its style menu turns out painted and illustrated 360° worlds quickly');add('chatgpt',2,'Follows detailed style descriptions well');add('gemini',2,'Handles illustrated styles well');add('claude',-2,'Code drawings look simpler than this style needs')}
+ if(['vector','line','pixel'].includes(st)){add('claude',4,'Draws flat shapes with code, so the projection and seam are exact and you can ask for precise edits');add('chatgpt',1,'Can imitate flat styles');add('gemini',1,'Can imitate flat styles')}
+ if(st==='lowpoly'){add('skybox',2,'Handles 3D-render looks well');add('claude',2,'Can build faceted shapes in code');add('chatgpt',1,'Can imitate a 3D-render look')}
+ const flat=['vector','line','pixel','lowpoly'].includes(st);
+ if(s.ref==='place'){add('gemini',3,"Good at keeping a real photo's details while extending it to new views");add('chatgpt',2,'Can work from an attached photo');add('skybox',-1,'Works mainly from words, so the photo has to be described');add('claude',flat?0:-2,'Can use the photo only for layout and colors')}
+ if(s.ref==='pano'){add('gemini',3,'Good at restyling an image while keeping its layout');add('chatgpt',1,'Can restyle an image, though it may change its shape');add('claude',-3,'Cannot restyle a photograph')}
+ if(s.ref==='style'){add('chatgpt',2,"Good at copying an attached picture's look");add('gemini',2,"Good at copying an attached picture's look");add('skybox',-1,'Its style comes from its menu, not from your picture')}
+ if(s.setting==='historical'||s.c_accurate){add('gemini',2,'Can draw on web search for real places, periods and living things');add('chatgpt',1,'Knows many real places and species')}
+ if(['fantasy','space'].includes(s.setting))add('skybox',2,'Especially good at imagined and otherworldly places');
+ if(s.setting==='indoor')add('chatgpt',1,'Rooms tend to come out well when the projection is spelled out');
+ if(s.words){add('gemini',2,'Spells words inside images reliably');add('chatgpt',1,'Usually spells short words correctly');add('skybox',-3,'Words inside skyboxes often come out garbled');add('claude',1,'Places exact text with code')}
+ if(s.seriesName||store.scenes.length){add('skybox',1,'Reusing one style setting keeps a series consistent');add('chatgpt',1,'Keeping the series in one chat holds the look steady')}
+ const ranked=Object.keys(sc).filter(t=>s['t_'+t]).sort((a,b)=>sc[b]-sc[a]);
+ return {ranked,sc,why};
+}
+
+/* ---------- prompts ---------- */
+const dirLines=s=>[['In front (center of the image)',s.front],['To the right (three-quarters across)',s.right],['Behind (split across the left and right edges)',s.behind],['To the left (one-quarter across)',s.left],['Overhead (top edge)',s.sky],['Underfoot (bottom edge)',s.ground]].filter(d=>d[1]).map(d=>`- ${d[0]}: ${d[1]}`);
+function lightLine(s){const p=[];if(TIME[s.time])p.push(TIME[s.time]);if(s.season&&s.season!=='none')p.push('in '+s.season);if(!['indoor','micro'].includes(s.setting))p.push(WEATHER[s.weather]);let t=p.join(', ');if(t)t=t[0].toUpperCase()+t.slice(1)+'.';if(s.time!=='none'&&!['indoor','micro'].includes(s.setting))t+=` The sun or moon is ${SUN[s.sun]}.`;return t.trim()}
+function avoidList(s){const a=[];if(s.c_nopeople)a.push('people');if(s.c_notext&&!s.words)a.push('text, letters, signs or logos');a.push('watermarks','frames or borders','visible seams','split panels','fisheye circles','duplicated objects','blurry patches');if(s.avoid)a.push(s.avoid);return a.join(', ')}
+function rules(s){const r=[];if(s.c_openground)r.push('Keep the ground close to the viewer open and uncluttered, so 3D objects can be placed there later.');if(s.c_accurate)r.push('Make landforms, plants, animals, buildings and clothing accurate for this real place and time. Do not invent details.');if(s.c_k12)r.push('Keep everything appropriate for K-12 students.');if(s.words)r.push(`Include these exact words, spelled correctly: "${s.words}".`);return r}
+function refLine(s,tool){
+ const note=s.refNote?` From the photo, take: ${s.refNote}.`:'';
+ if(s.ref==='place')return tool==='claude'?`I've attached a photo of this place. Use it as a guide for the view straight ahead and for the color palette, simplified into the style above.${note}`:`I've attached a photo of this place. Treat it as the view straight ahead (the center of the panorama). Keep its landmarks, materials, colors and light, and extend the scene believably to the sides, behind, above and below.${note}`;
+ if(s.ref==='pano')return tool==='claude'?`I've attached a 360° photo. Use its layout and colors as a guide.${note}`:`The attached image is already a 360° equirectangular panorama. Keep its exact layout, horizon and projection and change only the visual style as described. Do not crop, reframe or add borders.${note}`;
+ if(s.ref==='style')return `Match the art style, color palette and texture of the attached picture, but not its content.${note}`;
+ return '';
+}
+function seriesLine(s,ctx){return s.seriesName?`This is scene ${ctx.i} of ${ctx.n} in a series called "${s.seriesName}". Keep the art style, color palette, camera height and quality of light the same across the series so every scene feels like one world.`:''}
+const placeText=s=>s.place||('A scene '+SETTING[s.setting]);
+
+function longPrompt(s,tool,ctx){
+ const L=[`Create a 360-degree equirectangular panorama to use as a skybox, the background of a VR scene. Make one image with a 2:1 aspect ratio${tool==='chatgpt'?' (for example 2048 × 1024 pixels)':', twice as wide as it is tall (for example 4096 × 2048)'}.`,'',`Scene: ${placeText(s)}${s.title?` ("${s.title}")`:''}.`,`Style: ${STY[s.style].p}.`];
+ if(s.mood)L.push(`Mood: ${s.mood}.`);
+ const d=dirLines(s);if(d.length)L.push('','Layout around the viewer (the center of the image is straight ahead):',...d);
+ const lt=lightLine(s);L.push('');if(lt)L.push('Lighting: '+lt);
+ L.push(`Camera: a level camera ${CAM[s.cam]}. The horizon runs straight across the exact middle of the image.`);
+ L.push('','Projection rules:','- Full 360° around and 180° top to bottom, in equirectangular projection.','- The left and right edges must continue into each other with no visible seam.','- Content stretches toward the top edge (straight up) and bottom edge (straight down), as in a real 360° photo.','- One continuous image: no borders, frames, panels or fisheye circles.');
+ const r=rules(s),rf=refLine(s,tool),sl=seriesLine(s,ctx);
+ if(r.length||rf||sl)L.push('',...r,...(rf?[rf]:[]),...(sl?[sl]:[]));
+ L.push('','Avoid: '+avoidList(s)+'.');
+ if(s.use)L.push(`It will be used for: ${s.use}.`);
+ return L.join('\n');
+}
+function skyboxPrompt(s,ctx){
+ const p=[placeText(s).replace(/\.$/,'')];
+ const d=[['ahead',s.front],['to the right',s.right],['behind',s.behind],['to the left',s.left],['above',s.sky],['underfoot',s.ground]].filter(x=>x[1]).map(x=>`${x[1]} ${x[0]}`);
+ if(d.length)p.push(d.join('; '));
+ const lt=[TIME[s.time]?TIME[s.time].split(',')[0]:'',s.season!=='none'?s.season:'',!['indoor','micro'].includes(s.setting)?WEATHER[s.weather]:''].filter(Boolean).join(', ');
+ if(lt)p.push(lt);if(s.mood)p.push(s.mood.toLowerCase());
+ if(s.c_openground)p.push('open ground near the viewer');
+ if(s.seriesName)p.push(`matching the other scenes in "${s.seriesName}"`);
+ return p.join('. ')+'.';
+}
+function claudePrompt(s,ctx){
+ const L=[`Write a single self-contained HTML file that draws a 360-degree equirectangular skybox on a 4096 × 2048 canvas (2:1) and has a button to download it as a PNG. Show a scaled-down preview on the page too.`,'',`Scene: ${placeText(s)}${s.title?` ("${s.title}")`:''}.`,`Style: ${STY[s.style].p}. Build everything from shapes, gradients and repeated elements; use no photographs or outside images.`];
+ if(s.mood)L.push(`Mood: ${s.mood}.`);
+ L.push('','Map directions onto the image: x = 50% is straight ahead, 75% is right, 25% is left, and both edges are behind. y = 50% is the horizon, the top edge is straight up and the bottom edge is straight down.');
+ const d=dirLines(s);if(d.length)L.push('Layout:',...d);
+ const lt=lightLine(s);if(lt)L.push('','Lighting: '+lt);
+ L.push(`Camera: ${CAM[s.cam]}, with a level horizon.`);
+ L.push('','Seam: the far-left and far-right columns must match exactly. Any shape that crosses an edge must be drawn a second time shifted by the full width so it wraps around. Use whole-number repeats across the width for hills, waves and patterns.','Near the top and bottom edges shapes should be wider, because equirectangular images stretch toward the poles. Keep most detail in the middle band.');
+ const r=rules(s),rf=refLine(s,'claude'),sl=seriesLine(s,ctx);
+ if(r.length||rf||sl)L.push('',...r,...(rf?[rf]:[]),...(sl?[sl]:[]));
+ L.push('','Avoid: '+avoidList(s)+'.');
+ if(s.use)L.push(`It will be used for: ${s.use}.`);
+ return L.join('\n');
+}
+function blocks(s,tool,ctx){
+ if(tool==='skybox')return [{h:'Prompt',t:skyboxPrompt(s,ctx)},{h:'Style to pick in its menu',t:'Choose the style closest to '+STY[s.style].sb+'.'},{h:'Negative text (if your version has the field)',t:avoidList(s)}];
+ if(tool==='claude')return [{h:'Prompt',t:claudePrompt(s,ctx)}];
+ return [{h:'Prompt',t:longPrompt(s,tool,ctx)}];
+}
+function notes(s,tool){
+ const ref=s.ref!=='none';
+ const n={
+  skybox:['Open Skybox AI at blockadelabs.com, paste the prompt and pick the style named above.','Keep prompts short there. The style menu does the work that a long style description does elsewhere.','It does not always put things in the exact direction you name. Generate a few versions and keep the best.',ref?'Your photo can only be described in words here unless your plan offers image upload or remix.':'Download the equirectangular image, not a cubemap, unless your scene needs one.'],
+  gemini:[ref?'Attach your photo first, then paste the prompt.':'Paste the prompt into Gemini and ask it to create an image.','There is no 2:1 size option. If the image comes back wider (21:9) or narrower, reply "Return this at exactly 2:1," or resize it to 2:1 yourself.','Resize rather than crop: cutting the sides breaks the seam behind the viewer.','To fix one part, ask for that change only, such as "Make the sky at the top edge plain blue."'],
+  chatgpt:[ref?'Attach your photo first, then paste the prompt.':'Paste the prompt into ChatGPT.','If the image comes back square, reply "Make it exactly 2:1, 2048 × 1024, same scene, still equirectangular."',s.seriesName?'Make every scene of the series in this same chat so the look stays consistent.':'Ask for small fixes in the same chat instead of starting over.','Check the seam in a 360° viewer. If the edges do not match, ask it to make the left and right edges continuous.'],
+  claude:['Paste the prompt into Claude. It writes a small web page that draws your skybox.','Open the page and press Download PNG. That PNG is your skybox.','Ask for changes in plain words, such as "make the hills taller" or "add three more trees on the left."','Claude cannot make photographs, so save it for flat, line, pixel or low-poly looks.']};
+ return n[tool];
+}
+
+/* ---------- preview ---------- */
+const SKY={dawn:['#3b4a8c','#f6a77c'],morning:['#4f8fe0','#cfe6fb'],midday:['#2f7be0','#a9d4fa'],golden:['#5a4aa0','#ffb066'],night:['#0b1030','#2a3a6e'],none:['#9fb6d4','#e3ebf4']};
+const GROUND={nature:['#6aa34f','#3f6e31'],city:['#8a9099','#4f555e'],indoor:['#b08a63','#7d5c3e'],underwater:['#d8c48f','#9c8a5a'],space:['#8d7f78','#544b47'],historical:['#a7a060','#6f6a3c'],fantasy:['#8f78d0','#4c3f86'],micro:['#9fd48a','#5ea24a']};
+const fig=$('#pano'),svg=$('#panoSvg');
+function draw(s){
+ const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const m=H/2,line=s.style==='line',flat=['vector','pixel','lowpoly','line'].includes(s.style),set=s.setting,inside=['indoor','underwater','space','micro'].includes(set);
+ let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ let sky=SKY[s.time]||SKY.midday,gr=GROUND[set]||GROUND.nature;
+ if(set==='underwater')sky=['#0b3a63','#2a8bc2'];if(set==='space')sky=['#04050d','#141a3a'];if(set==='micro')sky=['#eaf6de','#c4e6ad'];if(set==='indoor')sky=['#efe4d6','#e2d2bf'];
+ const ink='#1d2733',dark=line?'#fff':gr[1];
+ const g=(id,a,b)=>flat?`<linearGradient id="${id}" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".55" stop-color="${a}"/><stop offset=".55" stop-color="${b}"/><stop offset="1" stop-color="${b}"/></linearGradient>`:`<linearGradient id="${id}" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+ const st=line?` stroke="${ink}" stroke-width="2"`:'';
+ let o=`<defs>${g('gs',sky[0],sky[1])}${g('gg',gr[0],gr[1])}<linearGradient id="fog" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
+ o+=`<rect width="${W}" height="${H}" fill="${line?'#fff':'url(#gs)'}"/>`;
+ const wrap=(x,f)=>[-W,0,W].map(k=>f(x+k)).join('');
+ if(!line&&(s.time==='night'||set==='space'))for(let i=0;i<90;i++)o+=`<circle cx="${rnd()*W}" cy="${rnd()*m*.95}" r="${.6+rnd()*1.3}" fill="#fff" opacity="${.5+rnd()*.5}"/>`;
+ if(set==='space')o+=`<circle cx="${W*.32}" cy="${H*.2}" r="${H*.07}" fill="${line?'#fff':'#e58f5b'}"${st}/>`;
+ if(set==='underwater'&&!line)for(let i=0;i<7;i++){const x=rnd()*W,w=W*.03;o+=wrap(x,X=>`<polygon points="${X},0 ${X+w},0 ${X+w*3},${m*1.1} ${X+w*1.6},${m*1.1}" fill="#bfe6ff" opacity=".18"/>`)}
+ if(s.time!=='none'&&!['indoor','micro','underwater'].includes(set)){
+  const sx={front:.5,right:.75,left:.25,behind:0,overhead:.5}[s.sun]*W,sy=s.sun==='overhead'?H*.07:{dawn:.43,morning:.3,midday:.17,golden:.43,night:.24}[s.time]*H,r=H*.045;
+  const col=s.time==='night'?'#f2f0e1':s.time==='golden'||s.time==='dawn'?'#ffd27a':'#fff6c9';
+  o+=wrap(sx,X=>`${line?'':`<circle cx="${X}" cy="${sy}" r="${r*2.2}" fill="${col}" opacity=".25"/>`}<circle cx="${X}" cy="${sy}" r="${r}" fill="${line?'#fff':col}"${st}/>`);
+ }
+ if(!inside&&['partly','overcast','rain'].includes(s.weather)){const n=s.weather==='partly'?6:13;for(let i=0;i<n;i++){const x=rnd()*W,y=H*(.08+rnd()*.28),r=H*(.025+rnd()*.03);o+=wrap(x,X=>`<g transform="translate(${X} ${y})" fill="${s.weather==='partly'?'#fff':'#dfe4ea'}" opacity=".92"${st}><ellipse rx="${r*1.7}" ry="${r*.55}"/><ellipse cx="${-r*.5}" cy="${-r*.3}" rx="${r*.7}" ry="${r*.5}"/><ellipse cx="${r*.45}" cy="${-r*.4}" rx="${r*.85}" ry="${r*.62}"/></g>`)}}
+ if(!inside&&['overcast','rain'].includes(s.weather)&&!line)o+=`<rect width="${W}" height="${m}" fill="#8e98a4" opacity=".35"/>`;
+ const hills=(amp,base,fill,ph)=>{let d=`M0 ${m}`;for(let i=0;i<=160;i++){const x=W*i/160,t=2*Math.PI*i/160;d+=` L${x.toFixed(1)} ${(m-H*(base+amp*(Math.sin(2*t+ph)*.5+Math.sin(5*t+ph*2)*.3+Math.sin(11*t)*.2))).toFixed(1)}`}return `<path d="${d} L${W} ${m} Z" fill="${fill}"${st}/>`};
+ if(set==='indoor'){
+  const edge=(k,sgn)=>{let d='';for(let i=0;i<=160;i++){const a=i/160*360-180,ph=(((a+45)%90)+90)%90-45,y=m+sgn*Math.atan(k*Math.cos(ph*Math.PI/180))/Math.PI*H;d+=(i?' L':'M')+(W*i/160).toFixed(1)+' '+y.toFixed(1)}return d};
+  o+=`<path d="${edge(.62,-1)} L${W} 0 L0 0 Z" fill="${line?'#fff':'#f7f2ea'}"${st}/><path d="${edge(.5,1)} L${W} ${H} L0 ${H} Z" fill="${line?'#fff':'url(#gg)'}"${st}/>`;
+  for(const f of [.125,.375,.625,.875]){const ph=45*Math.PI/180;o+=`<line x1="${W*f}" x2="${W*f}" y1="${m-Math.atan(.62*Math.cos(ph))/Math.PI*H}" y2="${m+Math.atan(.5*Math.cos(ph))/Math.PI*H}" stroke="${line?ink:'#9b8670'}" stroke-width="2"/>`}
+ }else{
+  if(set==='city'){let x=0;while(x<W){const w=W*(.014+rnd()*.03),h=H*(.05+rnd()*.17);o+=wrap(x,X=>`<rect x="${X}" y="${m-h}" width="${w}" height="${h+1}" fill="${dark}"${st}/>`);x+=w+W*.002}}
+  else if(set==='underwater')o+=hills(.03,.0,dark,1);
+  else if(set==='space')o+=hills(.025,.0,dark,2);
+  else if(set!=='micro'){o+=`<g opacity="${line?1:.55}">${hills(.07,.05,dark,.4)}</g>`+hills(.04,.015,dark,2.1)}
+  o+=`<rect y="${m}" width="${W}" height="${m}" fill="${line?'#fff':'url(#gg)'}"${st}/>`;
+  if(set==='space')for(let i=0;i<12;i++){const x=rnd()*W,y=m+H*(.06+rnd()*.38),r=H*(.015+rnd()*.03);o+=wrap(x,X=>`<ellipse cx="${X}" cy="${y}" rx="${r*1.8*(1+(y-m)/m)}" ry="${r*.6}" fill="${line?'#fff':gr[1]}" opacity=".7"${st}/>`)}
+  if(set==='micro')for(let i=0;i<26;i++){const x=rnd()*W,y=H*(.08+rnd()*.84),r=H*(.03+rnd()*.06);o+=wrap(x,X=>`<g${line?'':' opacity=".85"'}><circle cx="${X}" cy="${y}" r="${r}" fill="${line?'#fff':'#c9ecb5'}" stroke="${line?ink:'#4f8f3c'}" stroke-width="2.5"/><circle cx="${X+r*.25}" cy="${y-r*.15}" r="${r*.3}" fill="${line?'#fff':'#7fbf63'}" stroke="${line?ink:'none'}"/></g>`)}
+ }
+ if(!inside&&s.weather==='rain'&&!line)for(let i=0;i<140;i++){const x=rnd()*W,y=rnd()*H;o+=`<line x1="${x}" y1="${y}" x2="${x-4}" y2="${y+14}" stroke="#e8f1ff" opacity=".55" stroke-width="1.2"/>`}
+ if(!inside&&s.weather==='snow')for(let i=0;i<150;i++)o+=`<circle cx="${rnd()*W}" cy="${rnd()*H}" r="${1+rnd()*2}" fill="#fff" opacity=".85"${line?` stroke="${ink}"`:''}/>`;
+ if(!inside&&s.weather==='fog'&&!line)o+=`<rect y="${m-H*.16}" width="${W}" height="${H*.32}" fill="url(#fog)"/>`;
+ const gl=line?ink:'rgba(255,255,255,.75)';
+ for(const f of [.25,.5,.75])o+=`<line x1="${W*f}" x2="${W*f}" y1="0" y2="${H}" stroke="${gl}" stroke-width="1.5" stroke-dasharray="6 6"/>`;
+ o+=`<line x1="0" x2="${W}" y1="${m}" y2="${m}" stroke="${gl}" stroke-width="1.5" stroke-dasharray="2 6"/>`;
+ o+=`<line x1="2" x2="2" y1="0" y2="${H}" stroke="#ff6b3d" stroke-width="4" stroke-dasharray="10 6"/><line x1="${W-2}" x2="${W-2}" y1="0" y2="${H}" stroke="#ff6b3d" stroke-width="4" stroke-dasharray="10 6"/>`;
+ const fs=W<520?13:14,ty=fs+10;
+ o+=`<text x="12" y="${ty}" style="font-size:${fs}px">Behind</text><text x="${W*.25}" y="${ty}" text-anchor="middle" style="font-size:${fs}px">Left</text><text x="${W*.5}" y="${ty}" text-anchor="middle" style="font-size:${fs}px">Front</text><text x="${W*.75}" y="${ty}" text-anchor="middle" style="font-size:${fs}px">Right</text><text x="${W-12}" y="${ty}" text-anchor="end" style="font-size:${fs}px">Behind</text>`;
+ if(W>=520)o+=`<text x="${W*.125}" y="${m-8}" text-anchor="middle">Horizon</text><text x="14" y="${H-12}">Edges meet behind you</text><text x="${W*.5}" y="${H-12}" text-anchor="middle">Straight down</text>`;
+ svg.innerHTML=o;
+}
+
+/* ---------- render ---------- */
+function ctxFor(){const i=store.active?store.scenes.findIndex(x=>x.id===store.active)+1:store.scenes.length+1;return {i:Math.max(i,1),n:store.scenes.length+(store.active?0:1)}}
+function copyText(t,btn){
+ const done=()=>{const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,1400)};
+ const fall=()=>{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){btn.textContent='Select and copy'}a.remove()};
+ try{navigator.clipboard.writeText(t).then(done,fall)}catch(e){fall()}
+}
+function render(){
+ const s=read();store.cur=s;persist();draw(s);
+ $('#refMore').hidden=s.ref==='none';
+ $('#legend').innerHTML=[['Left',s.left],['Front',s.front],['Right',s.right],['Behind',s.behind]].map(([h,t])=>`<div><b>${h}</b>${esc(t||'Left to the AI')}</div>`).join('');
+ const rec=recommend(s),best=rec.ranked[0],second=rec.ranked[1];
+ if(!picked||!s['t_'+tab])tab=best||'gemini';
+ if(!best){$('#rec').innerHTML='<small>Best fit</small><h2>No tools selected</h2><p class="by">Check at least one tool you can use.</p>';$('#barTxt').textContent='No tools selected'}
+ else{
+  const pos=rec.why[best].filter(w=>w[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,3),neg=rec.why[best].filter(w=>w[0]<0);
+  const alsoWhy=second?(rec.why[second].filter(w=>w[0]>0).sort((a,b)=>b[0]-a[0])[0]||[0,''])[1]:'';
+  $('#rec').innerHTML=`<small>Best fit for this scene</small><h2>${TOOLS[best].name}</h2><p class="by">${TOOLS[best].by}</p><ul>${pos.map(w=>`<li>${esc(w[1])}</li>`).join('')}</ul>${neg.length?`<p class="warn"><mark>Watch for</mark> ${esc(neg[0][1])}.</p>`:''}${second?`<p class="also">Also good: <b>${TOOLS[second].name}</b>${alsoWhy?'. '+esc(alsoWhy)+'.':''}</p>`:''}`;
+  $('#barTxt').textContent='Best fit: '+TOOLS[best].name;
+ }
+ $('#tabs').innerHTML=Object.keys(TOOLS).map(t=>`<button type="button" role="tab" class="tab${s['t_'+t]?'':' off'}" data-t="${t}" aria-selected="${t===tab}">${t===best?'<span class="dot" aria-hidden="true"></span>':''}${TOOLS[t].name}</button>`).join('');
+ const bl=blocks(s,tab,ctxFor());
+ $('#prompts').innerHTML=bl.map((b,i)=>`<div class="pblock" style="margin-bottom:${i<bl.length-1?10:0}px"><div class="phead"><h3>${esc(b.h)}</h3><span class="n">${b.t.length} characters</span><button class="btn sm" type="button" data-copy="${i}">Copy</button></div><pre class="p" id="p${i}"></pre></div>`).join('');
+ bl.forEach((b,i)=>$('#p'+i).textContent=b.t);
+ $$('[data-copy]').forEach(b=>b.onclick=()=>copyText(bl[+b.dataset.copy].t,b));
+ $('#notes').innerHTML=notes(s,tab).map(n=>`<li>${esc(n)}</li>`).join('');
+ $('#copyAll').hidden=!store.scenes.length;
+ $('#copyAll').textContent=`Copy ${TOOLS[tab].name} prompts for all ${store.scenes.length} saved scene${store.scenes.length===1?'':'s'}`;
+ $('#saveBtn').textContent=store.active?'Update saved scene':'Save scene to series';
+}
+function renderSeries(){
+ $('#sceneList').innerHTML=store.scenes.map((x,i)=>`<li class="${x.id===store.active?'on':''}"><div><span>${i+1}. ${esc(x.state.title||x.state.place.slice(0,40)||'Untitled scene')}</span><small>${esc(STY[x.state.style]?.name||'')}</small></div><div class="row" style="margin:0"><button class="btn alt sm" type="button" data-open="${x.id}">${x.id===store.active?'Editing':'Open'}</button><button class="btn alt sm" type="button" data-del="${x.id}">Remove</button></div></li>`).join('');
+}
+let raf=0;const later=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(render)};
+$('#f').addEventListener('input',()=>{store.example=false;$('#exNote').hidden=true;later()});
+$('#f').addEventListener('change',later);
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;picked=true;render()});
+$('#refFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#thumbImg').src=r.result;$('#thumb').hidden=false};r.readAsDataURL(f)});
+$('#saveBtn').onclick=()=>{const s=read();if(store.active){const x=store.scenes.find(y=>y.id===store.active);if(x)x.state=s}else{const id='s'+Date.now();store.scenes.push({id,state:s});store.active=id}persist();renderSeries();render();$('#status').textContent='Saved.'};
+$('#newBtn').onclick=()=>{const k=read();store.active=null;apply({...BLANK,seriesName:k.seriesName,style:k.style,cam:k.cam,t_skybox:k.t_skybox,t_gemini:k.t_gemini,t_chatgpt:k.t_chatgpt,t_claude:k.t_claude,c_nopeople:k.c_nopeople,c_notext:k.c_notext,c_openground:k.c_openground,c_k12:k.c_k12});$('#thumb').hidden=true;$('#exNote').hidden=true;renderSeries();render();$('#status').textContent='New scene. Style and limits carried over.';$('#title').focus()};
+$('#sceneList').addEventListener('click',e=>{
+ const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
+ if(o){const x=store.scenes.find(y=>y.id===o.dataset.open);if(x){store.active=x.id;apply(x.state);$('#exNote').hidden=true;renderSeries();render();$('#status').textContent=''}}
+ if(d){const i=store.scenes.findIndex(y=>y.id===d.dataset.del);if(i<0)return;lastDel={item:store.scenes[i],i};store.scenes.splice(i,1);if(store.active===lastDel.item.id)store.active=null;persist();renderSeries();render();$('#status').innerHTML='Removed. <button type="button" class="linkbtn" id="undo">Undo</button>';$('#undo').onclick=()=>{store.scenes.splice(lastDel.i,0,lastDel.item);persist();renderSeries();render();$('#status').textContent='Restored.'}}
+});
+$('#copyAll').onclick=e=>{const n=store.scenes.length;const t=store.scenes.map((x,i)=>`=== Scene ${i+1}: ${x.state.title||'Untitled'} ===\n`+blocks(x.state,tab,{i:i+1,n}).map(b=>(tab==='skybox'?b.h+':\n':'')+b.t).join('\n\n')).join('\n\n');copyText(t,e.currentTarget)};
+$('#exBtn').onclick=()=>{store.active=null;apply({...SAMPLE});$('#exNote').hidden=false;$('#thumb').hidden=true;renderSeries();render()};
+$('#blankBtn').onclick=()=>{store.active=null;apply({...BLANK});$('#exNote').hidden=true;$('#thumb').hidden=true;renderSeries();render()};
+const ro=new ResizeObserver(()=>draw(read()));ro.observe(fig);
+apply(store.cur);$('#exNote').hidden=!store.example;renderSeries();render();
+}
+</script>
+</body>
+</html>
