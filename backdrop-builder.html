@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Backdrop Builder</title>
-<meta name="claude:search" content="A prompt builder for 360-degree skybox backdrops used in VR and WebXR scenes. Students describe a place, pick an art style, add a reference photo and say what sits in front, behind, left and right, and the page writes a ready-to-paste prompt for Skybox AI, Gemini, ChatGPT or Claude and recommends the best tool. A live equirectangular map previews the 2:1 panorama layout, and scenes can be saved as a series.">
+<meta name="claude:search" content="A prompt builder for 360-degree skybox backdrops used in VR and WebXR scenes. Students describe a place, pick an art style, add a reference photo and say what sits in front, behind, left and right, and the page writes a ready-to-paste prompt for Skybox AI, Gemini, ChatGPT or Claude and recommends the best tool. A live equirectangular map previews the 2:1 panorama layout, and scenes can be saved as a series. A built-in resizer turns finished AI images into exact 2:1 files such as 6080 by 3040, checks and blends the seam, and offers a drag-to-look 360 preview.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
@@ -36,7 +36,7 @@ button{cursor:pointer}
 .head h1{font-size:clamp(32px,4.4vw,48px);font-weight:800}
 .head p{margin:6px 0 0;max-width:60ch;color:#dfe9ff}
 .hbtn{display:flex;gap:8px;flex-wrap:wrap}
-.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.7);color:#fff;border-radius:8px;padding:10px 14px;min-height:44px}
+.ghost{display:inline-flex;align-items:center;text-decoration:none;font-size:16px;background:transparent;border:1.5px solid rgba(255,255,255,.7);color:#fff;border-radius:8px;padding:10px 14px;min-height:44px}
 .ghost:hover{background:rgba(255,255,255,.12)}
 .pano{position:relative;aspect-ratio:2/1;border-radius:12px;overflow:hidden;background:#cfe0f7;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
 .pano svg{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -55,6 +55,7 @@ button{cursor:pointer}
     <p>Plan a 360° skybox backdrop and get a ready-to-paste prompt for the AI image tool that will make it best.</p>
    </div>
    <div class="hbtn">
+    <a class="ghost" href="#resize">Resize an image</a>
     <button class="ghost" id="exBtn" type="button">Load example</button>
     <button class="ghost" id="blankBtn" type="button">Start blank</button>
    </div>
@@ -253,6 +254,52 @@ pre.p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 "Atkins
 </aside>
 </main>
 
+<style>
+.rz{background:var(--panel);border-top:1px solid var(--line)}
+.rz .in{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:28px;padding-block:clamp(28px,4vw,56px)}
+@media(max-width:899px){.rz .in{grid-template-columns:minmax(0,1fr)}}
+.rz h2{font-size:clamp(30px,3.6vw,42px);margin-bottom:10px}
+.rz .checks span{display:block;color:var(--soft);font-size:14px}
+.drop{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;border:2.5px dashed var(--sky);border-radius:12px;background:var(--field);min-height:170px;padding:20px}
+.drop.over{background:color-mix(in srgb,var(--sky) 12%,var(--field))}
+.drop b{font:800 22px/1.1 Archivo,system-ui,sans-serif}
+.drop span{color:var(--soft);font-size:15px}
+.items{display:grid;gap:12px;margin-top:14px}
+.item{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:14px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:12px}
+@media(max-width:600px){.item{grid-template-columns:minmax(0,1fr)}}
+.item img{width:100%;aspect-ratio:2/1;object-fit:cover;border-radius:8px;display:block;background:var(--panel)}
+.item h3{font-size:17px;overflow-wrap:anywhere;margin-bottom:4px}
+.meta{font-size:15px;margin:2px 0}
+.ok{color:light-dark(#17703f,#5fd39a);font-weight:700}
+.bad{color:var(--coralInk);font-weight:700}
+.item .viewer{grid-column:1/-1}
+.viewer{position:relative;aspect-ratio:2/1;max-height:60vh;width:100%;border-radius:10px;overflow:hidden;background:#000;touch-action:none;cursor:grab}
+.viewer canvas{width:100%!important;height:100%!important;display:block}
+.viewer .vtip{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;padding:4px 10px;border-radius:6px;pointer-events:none}
+</style>
+<section class="rz" id="resize">
+ <div class="wrap in">
+  <div>
+   <h2>Resize your finished skybox</h2>
+   <p>Drop in the image Gemini, ChatGPT, Claude or Skybox AI made. It comes back at exactly the size you pick, with the seam checked. Nothing is uploaded; it all happens in this browser.</p>
+   <label class="f">Final size<select id="rsize"><option value="6080x3040">6080 × 3040 (ThingLink and most VR platforms)</option><option value="4096x2048">4096 × 2048</option><option value="8192x4096">8192 × 4096 (may fail on phones)</option></select></label>
+   <p style="font-weight:700;font-size:15px;margin:0">If the image isn't 2:1</p>
+   <div class="checks">
+    <label><input type="radio" name="rmode" value="stretch" checked><div>Stretch it to 2:1<span>Best for images made as 360° panoramas. Keeps the seam intact.</span></div></label>
+    <label><input type="radio" name="rmode" value="pad"><div>Fill the top and bottom<span>For wide images that don't reach straight up and down. Used only on images wider than 2:1.</span></div></label>
+   </div>
+   <div class="checks"><label><input type="checkbox" id="rblend"><div>Blend the seam<span>Softens a visible line where the left and right edges meet behind the viewer.</span></div></label></div>
+   <label class="f">File type<select id="rfmt"><option value="jpg">JPG (smaller, works in ThingLink)</option><option value="png">PNG (larger, no quality loss)</option></select></label>
+  </div>
+  <div>
+   <button type="button" class="drop" id="drop"><b>Drop images here</b><span>or click to choose. You can add a whole series at once.</span></button>
+   <input type="file" id="rfile" accept="image/*" multiple hidden>
+   <div class="items" id="items"></div>
+   <div class="row" style="margin-top:12px"><button class="btn" type="button" id="rall" hidden>Download all</button><span class="status" id="rnote" aria-live="polite"></span></div>
+  </div>
+ </div>
+</section>
+
 <script>
 {
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
@@ -371,9 +418,9 @@ function blocks(s,tool,ctx){
  return [{h:'Prompt',t:longPrompt(s,tool,ctx)}];
 }
 function notes(s,tool){
- const ref=s.ref!=='none',sz=dims(s).t,up=`Before uploading, resize the image to ${sz} in an image editor such as Adobe Express. Keep it 2:1 and don't crop.`;
+ const ref=s.ref!=='none',sz=dims(s).t,up=`Drop it into the resizer at the bottom of this page to get exactly ${sz}.`;
  const n={
-  skybox:['Open Skybox AI at blockadelabs.com, paste the prompt and pick the style named above.','Keep prompts short there. The style menu does the work that a long style description does elsewhere.','It does not always put things in the exact direction you name. Generate a few versions and keep the best.',ref?'Your photo can only be described in words here unless your plan offers image upload or remix.':'Download the equirectangular image, not a cubemap, unless your scene needs one.',`Download at the largest size your plan allows, then resize it to ${sz} if it doesn't match.`],
+  skybox:['Open Skybox AI at blockadelabs.com, paste the prompt and pick the style named above.','Keep prompts short there. The style menu does the work that a long style description does elsewhere.','It does not always put things in the exact direction you name. Generate a few versions and keep the best.',ref?'Your photo can only be described in words here unless your plan offers image upload or remix.':'Download the equirectangular image, not a cubemap, unless your scene needs one.',`Download at the largest size your plan allows. If it isn't ${sz}, use the resizer at the bottom of this page.`],
   gemini:[ref?'Attach your photo first, then paste the prompt.':'Paste the prompt into Gemini and ask it to create an image.','There is no 2:1 size option. If the image comes back wider (21:9) or narrower, reply "Return this at exactly 2:1," or resize it to 2:1 yourself.',`Gemini's images come out smaller than ${sz}. ${up}`,'To fix one part, ask for that change only, such as "Make the sky at the top edge plain blue."'],
   chatgpt:[ref?'Attach your photo first, then paste the prompt.':'Paste the prompt into ChatGPT.','If the image comes back square, reply "Make it exactly 2:1, 2048 × 1024, same scene, still equirectangular."',s.seriesName?'Make every scene of the series in this same chat so the look stays consistent.':'Ask for small fixes in the same chat instead of starting over.','Check the seam in a 360° viewer. If the edges do not match, ask it to make the left and right edges continuous.',`ChatGPT's images come out smaller than ${sz}. ${up}`],
   claude:['Paste the prompt into Claude. It writes a small web page that draws your skybox.',`Open the page and press Download PNG. That PNG is your skybox, already ${sz}.`,'Ask for changes in plain words, such as "make the hills taller" or "add three more trees on the left."','Claude cannot make photographs, so save it for flat, line, pixel or low-poly looks.']};
@@ -458,7 +505,7 @@ function render(){
  $('#prompts').innerHTML=bl.map((b,i)=>`<div class="pblock" style="margin-bottom:${i<bl.length-1?10:0}px"><div class="phead"><h3>${esc(b.h)}</h3><span class="n">${b.t.length} characters</span><button class="btn sm" type="button" data-copy="${i}">Copy</button></div><pre class="p" id="p${i}"></pre></div>`).join('');
  bl.forEach((b,i)=>$('#p'+i).textContent=b.t);
  $$('[data-copy]').forEach(b=>b.onclick=()=>copyText(bl[+b.dataset.copy].t,b));
- $('#sizeCheck').textContent=`Check the size is exactly ${dims(s).t}. If it isn't, resize it rather than cropping, because cropping the sides breaks the seam.`;
+ $('#sizeCheck').textContent=`Check the size is exactly ${dims(s).t}. If it isn't, use the resizer at the bottom of this page. Don't crop it, because cutting the sides breaks the seam.`;
  $('#notes').innerHTML=notes(s,tab).map(n=>`<li>${esc(n)}</li>`).join('');
  $('#copyAll').hidden=!store.scenes.length;
  $('#copyAll').textContent=`Copy ${TOOLS[tab].name} prompts for all ${store.scenes.length} saved scene${store.scenes.length===1?'':'s'}`;
@@ -485,6 +532,123 @@ $('#blankBtn').onclick=()=>{store.active=null;apply({...BLANK});$('#exNote').hid
 const ro=new ResizeObserver(()=>draw(read()));ro.observe(fig);
 if(!store.cur.size)store.cur.size='6080x3040';
 apply(store.cur);$('#exNote').hidden=!store.example;renderSeries();render();
+}
+</script>
+<script>
+{
+const $=q=>document.querySelector(q);
+const dlP=window.claude&&window.claude.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+const items=[];let busy=Promise.resolve(),viewerFor=null;
+const rsize=$('#rsize');rsize.value=$('#size').value||'6080x3040';
+const RAT=[[2,'2:1'],[21/9,'21:9'],[16/9,'16:9'],[3/2,'3:2'],[4/3,'4:3'],[1,'1:1'],[4,'4:1']];
+const ratioName=r=>{const m=RAT.find(([v])=>Math.abs(r-v)/v<.02);return m?m[1]:r.toFixed(2)+':1'};
+const mb=n=>(n/1048576).toFixed(1)+' MB';
+const opts=()=>{const [w,h]=rsize.value.split('x').map(Number);return {W:w,H:h,mode:document.querySelector('input[name=rmode]:checked').value,blend:$('#rblend').checked,fmt:$('#rfmt').value}};
+
+function blendSeam(x,W,H){
+ const s=Math.max(8,Math.round(W*.01)),L=x.getImageData(0,0,s,H),R=x.getImageData(W-s,0,s,H),Lo=L.data.slice(),Ro=R.data.slice();
+ for(let y=0;y<H;y++)for(let i=0;i<s;i++){const w=.5*(1-i/s),a=(y*s+i)*4,b=(y*s+(s-1-i))*4;for(let k=0;k<3;k++){L.data[a+k]=Lo[a+k]*(1-w)+Ro[b+k]*w;R.data[b+k]=Ro[b+k]*(1-w)+Lo[a+k]*w}}
+ x.putImageData(L,0,0);x.putImageData(R,W-s,0);
+}
+function seam(x,W,H){
+ const col=c=>x.getImageData(c,0,1,H).data,d=(p,q)=>{let t=0;for(let i=0;i<p.length;i+=4)t+=Math.abs(p[i]-q[i])+Math.abs(p[i+1]-q[i+1])+Math.abs(p[i+2]-q[i+2]);return t/(H*3*255)};
+ const edge=d(col(0),col(W-1)),base=Math.max(d(col(W>>1),col((W>>1)+1)),d(col(W>>2),col((W>>2)+1)),.004),r=edge/base;
+ if(edge<.02||r<2.5)return ['ok','Seam looks clean behind the viewer.'];
+ if(r<5)return ['bad','Slight seam behind the viewer. Try "Blend the seam".'];
+ return ['bad','Visible seam behind the viewer. Try "Blend the seam", or ask the AI to make the left and right edges continuous.'];
+}
+async function run(it){
+ const o=opts(),b=it.bmp,r=b.width/b.height;
+ const c=document.createElement('canvas');c.width=o.W;c.height=o.H;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+ let src=b,cw=b.width,ch=b.height;
+ while(cw>o.W*2&&ch>o.H*2){const t=document.createElement('canvas');t.width=Math.round(cw/2);t.height=Math.round(ch/2);const tx=t.getContext('2d');tx.imageSmoothingQuality='high';tx.drawImage(src,0,0,t.width,t.height);src=t;cw=t.width;ch=t.height}
+ let act;
+ if(Math.abs(r-2)<.02){x.drawImage(src,0,0,cw,ch,0,0,o.W,o.H);act='Already 2:1, so it was only resized.'}
+ else if(r>2&&o.mode==='pad'){const h=Math.round(o.W/r),top=Math.floor((o.H-h)/2);x.drawImage(src,0,0,cw,ch,0,top,o.W,h);x.drawImage(src,0,0,cw,1,0,0,o.W,top+1);x.drawImage(src,0,ch-1,cw,1,0,top+h-1,o.W,o.H-top-h+1);act='Wider than 2:1, so the top and bottom were filled with matching color.'}
+ else{x.drawImage(src,0,0,cw,ch,0,0,o.W,o.H);act=r>2?'Wider than 2:1, so it was squeezed to 2:1.':r<1.6?"Much narrower than 2:1, so it was stretched. It probably isn't a true 360° image; ask the AI again for an equirectangular 2:1 panorama.":'Narrower than 2:1, so it was stretched sideways to 2:1.'}
+ if(o.blend)blendSeam(x,o.W,o.H);
+ const sm=seam(x,o.W,o.H);
+ const blob=await new Promise(res=>c.toBlob(res,o.fmt==='png'?'image/png':'image/jpeg',.92));
+ c.width=c.height=1;
+ if(!blob)throw new Error('size');
+ return {blob,sm,act,o};
+}
+function card(it){
+ const el=document.createElement('div');el.className='item';
+ el.innerHTML=`<img alt="Resized skybox preview"><div><h3></h3><p class="meta m1"></p><p class="meta m2"></p><p class="meta m3"></p><p class="meta m4"></p><div class="row" style="margin:8px 0 0"><button class="btn sm" type="button" data-a="dl" disabled>Download</button><button class="btn alt sm" type="button" data-a="look" disabled>Look around in 360°</button><button class="btn alt sm" type="button" data-a="rm">Remove</button></div><p class="meta m5 status"></p></div>`;
+ el.querySelector('h3').textContent=it.file.name;
+ el.querySelector('.m1').textContent=`Original: ${it.bmp.width} × ${it.bmp.height} (${ratioName(it.bmp.width/it.bmp.height)})`;
+ el.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='dl')save(it,a);if(a.dataset.a==='look')look(it);if(a.dataset.a==='rm')remove(it)});
+ return el;
+}
+function process(it){
+ busy=busy.then(async()=>{
+  const q=s=>it.el.querySelector(s);q('.m2').textContent='Resizing…';q('.m3').textContent='';q('.m4').textContent='';q('[data-a=dl]').disabled=true;q('[data-a=look]').disabled=true;
+  try{
+   const r=await run(it);if(!items.includes(it))return;
+   if(it.url)URL.revokeObjectURL(it.url);it.res=r;it.url=URL.createObjectURL(r.blob);q('img').src=it.url;
+   q('.m2').textContent=`Now: ${r.o.W} × ${r.o.H} ${r.o.fmt.toUpperCase()}, ${mb(r.blob.size)}`;
+   q('.m3').textContent=r.act;const m4=q('.m4');m4.textContent=r.sm[1];m4.className='meta m4 '+r.sm[0];
+   q('[data-a=dl]').disabled=false;q('[data-a=look]').disabled=false;
+   if(viewerFor===it)showTex(it);
+  }catch(e){q('.m2').textContent='This browser ran out of memory at that size. Try a smaller size, or use a computer.';q('.m2').className='meta m2 bad'}
+  $('#rall').hidden=items.filter(i=>i.res).length<2;
+ });
+ return busy;
+}
+async function add(files){
+ for(const f of files){if(!f.type.startsWith('image/'))continue;
+  try{const bmp=await createImageBitmap(f);const it={file:f,bmp};it.el=card(it);items.push(it);$('#items').appendChild(it.el);process(it)}
+  catch(e){$('#rnote').textContent=`Couldn't open ${f.name}. Try a JPG or PNG.`}}
+}
+const fname=it=>{const o=it.res.o,b=it.file.name.replace(/\.[^.]+$/,'').replace(/[^\w\- ]+/g,'').trim()||'skybox';return `${b}-${o.W}x${o.H}.${o.fmt}`};
+async function save(it,btn){
+ const d=await dlP,st=it.el.querySelector('.m5');
+ if(!d){st.textContent='Saving files is not available in this view. Right-click the picture and choose "Save image as".';return false}
+ try{await d.save({filename:fname(it),data:it.res.blob});st.textContent='Saved as '+fname(it);return true}
+ catch(e){const c=e&&e.code;st.textContent=c==='declined'?'Not saved.':c==='rate_limited'?'Another save is waiting. Try again in a moment.':c==='host_unavailable'?'This app cannot save files. Open the page in a browser or on a computer.':'Could not save here. Right-click the picture and choose "Save image as".';return c==='declined'?null:false}
+}
+function remove(it){const i=items.indexOf(it);if(i<0)return;items.splice(i,1);if(viewerFor===it)closeViewer();if(it.url)URL.revokeObjectURL(it.url);it.bmp.close&&it.bmp.close();it.el.remove();$('#rall').hidden=items.filter(i=>i.res).length<2}
+
+/* 360 preview */
+let T=null,ren,scene,cam,mesh,lon=180,lat=0,raf=0,vbox=null,roV=null;
+const loadThree=()=>window.THREE?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+function closeViewer(){cancelAnimationFrame(raf);raf=0;if(roV)roV.disconnect();if(vbox){vbox.remove();vbox=null}viewerFor=null}
+const fit=()=>{const v=vbox&&vbox.firstChild;if(!v||!ren)return;ren.setSize(v.clientWidth,v.clientHeight,false);cam.aspect=v.clientWidth/Math.max(1,v.clientHeight);cam.updateProjectionMatrix()};
+function showTex(it){new T.TextureLoader().load(it.url,tx=>{if(mesh.material.map)mesh.material.map.dispose();mesh.material.map=tx;mesh.material.needsUpdate=true})}
+async function look(it){
+ if(viewerFor===it){closeViewer();return}
+ closeViewer();
+ try{await loadThree()}catch(e){it.el.querySelector('.m5').textContent='The 360° preview could not load.';return}
+ T=window.THREE;
+ if(!ren){ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(2,window.devicePixelRatio||1));scene=new T.Scene();cam=new T.PerspectiveCamera(75,2,1,1100);const g=new T.SphereGeometry(500,60,40);g.scale(-1,1,1);mesh=new T.Mesh(g,new T.MeshBasicMaterial({color:0xffffff}));scene.add(mesh);
+  let px=0,py=0,pl=0,pt=0,down=false;const cv=ren.domElement;
+  cv.addEventListener('pointerdown',e=>{down=true;px=e.clientX;py=e.clientY;pl=lon;pt=lat;cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener('pointermove',e=>{if(!down)return;lon=(px-e.clientX)*.15+pl;lat=Math.max(-85,Math.min(85,(e.clientY-py)*.15+pt))});
+  cv.addEventListener('pointerup',()=>down=false);cv.addEventListener('pointercancel',()=>down=false);
+  roV=new ResizeObserver(fit);
+ }
+ vbox=document.createElement('div');vbox.className='viewer';vbox.tabIndex=0;vbox.setAttribute('aria-label','360 preview. Drag or use arrow keys to look around.');
+ vbox.appendChild(ren.domElement);const tip=document.createElement('div');tip.className='vtip';tip.textContent='Drag to look around';vbox.appendChild(tip);
+ const row=document.createElement('div');row.className='row';row.style.cssText='grid-column:1/-1;margin:0';row.innerHTML='<button class="btn alt sm" type="button" data-v="front">Face front</button><button class="btn alt sm" type="button" data-v="seam">Check the seam (behind)</button><button class="btn alt sm" type="button" data-v="close">Close preview</button>';
+ const wrapV=document.createElement('div');wrapV.style.cssText='grid-column:1/-1;display:grid;gap:8px';wrapV.append(vbox,row);vbox=wrapV;
+ row.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.dataset.v==='front'){lon=180;lat=0}if(b.dataset.v==='seam'){lon=0;lat=0}if(b.dataset.v==='close')closeViewer()});
+ wrapV.firstChild.addEventListener('keydown',e=>{const k={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(k){e.preventDefault();lon+=k[0];lat=Math.max(-85,Math.min(85,lat+k[1]))}});
+ it.el.appendChild(wrapV);viewerFor=it;lon=180;lat=0;roV.observe(wrapV.firstChild);fit();
+ showTex(it);
+ const tick=()=>{const ph=T.MathUtils.degToRad(90-lat),th=T.MathUtils.degToRad(lon);cam.lookAt(500*Math.sin(ph)*Math.cos(th),500*Math.cos(ph),500*Math.sin(ph)*Math.sin(th));ren.render(scene,cam);raf=requestAnimationFrame(tick)};tick();
+}
+
+const drop=$('#drop'),inp=$('#rfile');
+drop.addEventListener('click',()=>inp.click());
+inp.addEventListener('change',()=>{add([...inp.files]);inp.value=''});
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>add([...e.dataTransfer.files]));
+const redo=()=>items.forEach(process);
+[rsize,$('#rfmt'),$('#rblend')].forEach(el=>el.addEventListener('change',redo));
+document.querySelectorAll('input[name=rmode]').forEach(el=>el.addEventListener('change',redo));
+$('#rall').addEventListener('click',async()=>{for(const it of items){if(!it.res)continue;const r=await save(it);if(r===null)break}});
 }
 </script>
 </body>
