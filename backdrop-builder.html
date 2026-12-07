@@ -537,7 +537,9 @@ apply(store.cur);$('#exNote').hidden=!store.example;renderSeries();render();
 <script>
 {
 const $=q=>document.querySelector(q);
-const dlP=window.claude&&window.claude.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+let dlP=null;
+const getDL=()=>{if(!dlP)dlP=(async()=>{for(let i=0;i<50&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,100));if(!(window.claude&&window.claude.use))return null;try{return await window.claude.use('downloads')}catch(e){return null}})().then(d=>{if(!d)dlP=null;return d});return dlP};
+setTimeout(getDL,0);
 const items=[];let busy=Promise.resolve(),viewerFor=null;
 const rsize=$('#rsize');rsize.value=$('#size').value||'6080x3040';
 const RAT=[[2,'2:1'],[21/9,'21:9'],[16/9,'16:9'],[3/2,'3:2'],[4/3,'4:3'],[1,'1:1'],[4,'4:1']];
@@ -603,10 +605,12 @@ async function add(files){
 }
 const fname=it=>{const o=it.res.o,b=it.file.name.replace(/\.[^.]+$/,'').replace(/[^\w\- ]+/g,'').trim()||'skybox';return `${b}-${o.W}x${o.H}.${o.fmt}`};
 async function save(it,btn){
- const d=await dlP,st=it.el.querySelector('.m5');
+ const st=it.el.querySelector('.m5');st.className='meta m5 status';st.textContent='Preparing the download…';
+ const d=await getDL();
  if(!d){st.textContent='Saving files is not available in this view. Right-click the picture and choose "Save image as".';return false}
- try{await d.save({filename:fname(it),data:it.res.blob});st.textContent='Saved as '+fname(it);return true}
- catch(e){const c=e&&e.code;st.textContent=c==='declined'?'Not saved.':c==='rate_limited'?'Another save is waiting. Try again in a moment.':c==='host_unavailable'?'This app cannot save files. Open the page in a browser or on a computer.':'Could not save here. Right-click the picture and choose "Save image as".';return c==='declined'?null:false}
+ st.textContent='Confirm the download in the box that appears.';
+ try{const r=await d.save({filename:fname(it),data:it.res.blob});st.textContent=r&&r.status==='delivered'?'Sent.':'Saved as '+fname(it);return true}
+ catch(e){const c=(e&&e.code)||'unknown';st.textContent=c==='declined'?'Not saved. Press Download again when ready.':c==='rate_limited'?'Another save is waiting. Try again in a moment.':c==='host_unavailable'?'This app cannot save files. Open the page in a browser or on a computer.':`Could not save (${c}). Right-click the picture and choose "Save image as".`;return c==='declined'?null:false}
 }
 function remove(it){const i=items.indexOf(it);if(i<0)return;items.splice(i,1);if(viewerFor===it)closeViewer();if(it.url)URL.revokeObjectURL(it.url);it.bmp.close&&it.bmp.close();it.el.remove();$('#rall').hidden=items.filter(i=>i.res).length<2}
 
