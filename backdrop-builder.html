@@ -290,12 +290,21 @@ pre.p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 "Atkins
    </div>
    <div class="checks"><label><input type="checkbox" id="rblend"><div>Blend the seam<span>Softens a visible line where the left and right edges meet behind the viewer.</span></div></label></div>
    <label class="f">File type<select id="rfmt"><option value="jpg">JPG (smaller, works in ThingLink)</option><option value="png">PNG (larger, no quality loss)</option></select></label>
+   <div class="pblock" id="howsave">
+    <h3 style="font-size:18px;margin-bottom:6px">How to save your resized image</h3>
+    <ul class="notes">
+     <li><b>Windows or Chromebook:</b> right-click the picture and choose <b>Save image as</b>.</li>
+     <li><b>Mac:</b> Control-click the picture (or click with two fingers on the trackpad) and choose <b>Save Image As</b>.</li>
+     <li><b>iPad or phone:</b> press and hold the picture, then choose <b>Save to Photos</b> or <b>Download Image</b>.</li>
+     <li>Rename the file to the suggested name so you can tell your scenes apart. The picture is the full-size file, not a small preview.</li>
+    </ul>
+   </div>
   </div>
   <div>
    <button type="button" class="drop" id="drop"><b>Drop images here</b><span>or click to choose. You can add a whole series at once.</span></button>
    <input type="file" id="rfile" accept="image/*" multiple hidden>
    <div class="items" id="items"></div>
-   <div class="row" style="margin-top:12px"><button class="btn" type="button" id="rall" hidden>Download all</button><span class="status" id="rnote" aria-live="polite"></span></div>
+   <p class="status" id="rnote" aria-live="polite"></p>
   </div>
  </div>
 </section>
@@ -537,9 +546,6 @@ apply(store.cur);$('#exNote').hidden=!store.example;renderSeries();render();
 <script>
 {
 const $=q=>document.querySelector(q);
-let dlP=null;
-const getDL=()=>{if(!dlP)dlP=(async()=>{for(let i=0;i<50&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,100));if(!(window.claude&&window.claude.use))return null;try{return await window.claude.use('downloads')}catch(e){return null}})().then(d=>{if(!d)dlP=null;return d});return dlP};
-setTimeout(getDL,0);
 const items=[];let busy=Promise.resolve(),viewerFor=null;
 const rsize=$('#rsize');rsize.value=$('#size').value||'6080x3040';
 const RAT=[[2,'2:1'],[21/9,'21:9'],[16/9,'16:9'],[3/2,'3:2'],[4/3,'4:3'],[1,'1:1'],[4,'4:1']];
@@ -577,24 +583,23 @@ async function run(it){
 }
 function card(it){
  const el=document.createElement('div');el.className='item';
- el.innerHTML=`<img alt="Resized skybox preview"><div><h3></h3><p class="meta m1"></p><p class="meta m2"></p><p class="meta m3"></p><p class="meta m4"></p><div class="row" style="margin:8px 0 0"><button class="btn sm" type="button" data-a="dl" disabled>Download</button><button class="btn alt sm" type="button" data-a="look" disabled>Look around in 360°</button><button class="btn alt sm" type="button" data-a="rm">Remove</button></div><p class="meta m5 status"></p></div>`;
+ el.innerHTML=`<img alt="Resized skybox. Right-click to save." title="Right-click and choose Save Image As"><div><h3></h3><p class="meta m1"></p><p class="meta m2"></p><p class="meta m3"></p><p class="meta m4"></p><div class="row" style="margin:8px 0 0"><button class="btn alt sm" type="button" data-a="look" disabled>Look around in 360°</button><button class="btn alt sm" type="button" data-a="rm">Remove</button></div><p class="meta m5 status"></p></div>`;
  el.querySelector('h3').textContent=it.file.name;
  el.querySelector('.m1').textContent=`Original: ${it.bmp.width} × ${it.bmp.height} (${ratioName(it.bmp.width/it.bmp.height)})`;
- el.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='dl')save(it,a);if(a.dataset.a==='look')look(it);if(a.dataset.a==='rm')remove(it)});
+ el.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='look')look(it);if(a.dataset.a==='rm')remove(it)});
  return el;
 }
 function process(it){
  busy=busy.then(async()=>{
-  const q=s=>it.el.querySelector(s);q('.m2').textContent='Resizing…';q('.m3').textContent='';q('.m4').textContent='';q('[data-a=dl]').disabled=true;q('[data-a=look]').disabled=true;
+  const q=s=>it.el.querySelector(s);q('.m2').textContent='Resizing…';q('.m3').textContent='';q('.m4').textContent='';q('[data-a=look]').disabled=true;
   try{
    const r=await run(it);if(!items.includes(it))return;
    if(it.url)URL.revokeObjectURL(it.url);it.res=r;it.url=URL.createObjectURL(r.blob);q('img').src=it.url;
    q('.m2').textContent=`Now: ${r.o.W} × ${r.o.H} ${r.o.fmt.toUpperCase()}, ${mb(r.blob.size)}`;
    q('.m3').textContent=r.act;const m4=q('.m4');m4.textContent=r.sm[1];m4.className='meta m4 '+r.sm[0];
-   q('[data-a=dl]').disabled=false;q('[data-a=look]').disabled=false;
+   q('.m5').innerHTML=`<b>To save:</b> right-click the picture and choose <b>Save Image As</b>. Suggested name: `;q('.m5').append(fname(it));q('[data-a=look]').disabled=false;
    if(viewerFor===it)showTex(it);
   }catch(e){q('.m2').textContent='This browser ran out of memory at that size. Try a smaller size, or use a computer.';q('.m2').className='meta m2 bad'}
-  $('#rall').hidden=items.filter(i=>i.res).length<2;
  });
  return busy;
 }
@@ -604,15 +609,7 @@ async function add(files){
   catch(e){$('#rnote').textContent=`Couldn't open ${f.name}. Try a JPG or PNG.`}}
 }
 const fname=it=>{const o=it.res.o,b=it.file.name.replace(/\.[^.]+$/,'').replace(/[^\w\- ]+/g,'').trim()||'skybox';return `${b}-${o.W}x${o.H}.${o.fmt}`};
-async function save(it,btn){
- const st=it.el.querySelector('.m5');st.className='meta m5 status';st.textContent='Preparing the download…';
- const d=await getDL();
- if(!d){st.textContent='Saving files is not available in this view. Right-click the picture and choose "Save image as".';return false}
- st.textContent='Confirm the download in the box that appears.';
- try{const r=await d.save({filename:fname(it),data:it.res.blob});st.textContent=r&&r.status==='delivered'?'Sent.':'Saved as '+fname(it);return true}
- catch(e){const c=(e&&e.code)||'unknown';st.textContent=c==='declined'?'Not saved. Press Download again when ready.':c==='rate_limited'?'Another save is waiting. Try again in a moment.':c==='host_unavailable'?'This app cannot save files. Open the page in a browser or on a computer.':`Could not save (${c}). Right-click the picture and choose "Save image as".`;return c==='declined'?null:false}
-}
-function remove(it){const i=items.indexOf(it);if(i<0)return;items.splice(i,1);if(viewerFor===it)closeViewer();if(it.url)URL.revokeObjectURL(it.url);it.bmp.close&&it.bmp.close();it.el.remove();$('#rall').hidden=items.filter(i=>i.res).length<2}
+function remove(it){const i=items.indexOf(it);if(i<0)return;items.splice(i,1);if(viewerFor===it)closeViewer();if(it.url)URL.revokeObjectURL(it.url);it.bmp.close&&it.bmp.close();it.el.remove()}
 
 /* 360 preview */
 let T=null,ren,scene,cam,mesh,lon=180,lat=0,raf=0,vbox=null,roV=null;
@@ -652,7 +649,6 @@ drop.addEventListener('drop',e=>add([...e.dataTransfer.files]));
 const redo=()=>items.forEach(process);
 [rsize,$('#rfmt'),$('#rblend')].forEach(el=>el.addEventListener('change',redo));
 document.querySelectorAll('input[name=rmode]').forEach(el=>el.addEventListener('change',redo));
-$('#rall').addEventListener('click',async()=>{for(const it of items){if(!it.res)continue;const r=await save(it);if(r===null)break}});
 }
 </script>
 </body>
