@@ -127,11 +127,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
    <label>Race distance (mi)<input type="text" id="iDist" inputmode="decimal" placeholder="26.2"></label>
    <label>Pace tolerance (sec)<input type="text" id="iTol" inputmode="numeric" placeholder="10"></label>
    <label class="tog"><input type="checkbox" id="iGps"> Use GPS</label>
-   <label class="tog"><input type="checkbox" id="iVoice"> Spoken cues</label>
+   <label class="tog"><input type="checkbox" id="iVoice"> Spoken cues (pauses music)</label>
    <label class="tog"><input type="checkbox" id="iBeep"> Beeps</label>
    <label class="tog"><input type="checkbox" id="iVib"> Vibrate</label>
   </div>
-  <p class="tip">Keep the screen on and the page open: phones pause web pages when the screen locks. Tap “Mile ✓” at each race marker to correct GPS drift, or to track pace with GPS off.</p>
+  <p class="tip">Music: with spoken cues off, the beeps play over Spotify or Apple Music instead of pausing it. On iPhone, the ring/silent switch must be on ring to hear the beeps. Keep the screen on and the page open: phones pause web pages when the screen locks. Tap “Mile ✓” at each race marker to correct GPS drift, or to track pace with GPS off.</p>
   <button class="done" id="done">Done</button>
  </div>
 </div>
@@ -140,9 +140,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
 <script>
 {
 const $=id=>document.getElementById(id);
-const DEF={run:240,walk:30,pace:512,goal:14100,dist:26.2,tol:10,gps:true,voice:true,beep:true,vib:true};
+const DEF={run:240,walk:30,pace:512,goal:14100,dist:26.2,tol:10,gps:true,voice:false,mix:true,beep:true,vib:true};
 let cfg={...DEF};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('rwp-cfg')||'{}'))}catch(e){}
+if(!cfg.mix){cfg.voice=false;cfg.mix=true;try{localStorage.setItem('rwp-cfg',JSON.stringify(cfg))}catch(e){}}
 const S0=()=>({running:false,startTs:0,acc:0,dist:0,refT:0,marks:[],segD:0,segT:0,lastKey:null,lastPip:null,lastSeg:null});
 let st=S0();
 try{const s=JSON.parse(localStorage.getItem('rwp-state')||'null');if(s)Object.assign(st,s,{lastKey:null,lastPip:null})}catch(e){}
@@ -241,6 +242,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const go=$('go');
 function setGo(){go.textContent=st.running?'Pause':(st.acc>0?'Resume':'Start');go.classList.toggle('pause',st.running)}
 go.addEventListener('click',()=>{
+  try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}  // mix beeps with other apps' music
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   if(st.running){st.acc+=Date.now()-st.startTs;st.running=false;last=null;try{wake&&wake.release()}catch(e){}wake=null;wakeNote='';say('Paused')}
   else{const first=st.acc===0;st.startTs=Date.now();st.running=true;gpsOn();lock();if(first){beep(990,.3,1);say('Go. Run.');st.segT=0;st.segD=st.dist}else say('Resumed')}
