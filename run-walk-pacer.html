@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#16181d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Run/Walk Pacer</title>
+<meta name="claude:search" content="A race-day run/walk interval timer for a marathon: a huge countdown on a full-screen colour field tells you when to run and when to walk, with beeps, vibration and spoken cues. It tracks segment pace, mile splits and projected finish against a goal, has a passcode lock screen that ignores stray touches mid-run, and ends with a results screen and CSV export of intervals, mile splits and the GPS track. Like a Galloway interval timer or a running watch app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -16,23 +17,27 @@
    LAYOUT: phase panel, pace bar, stat grid, thumb-sized buttons at the bottom. */
 :root{color-scheme:dark;--asph:#16181d;--panel:#202329;--line:#2e323a;--ink:#f4f5f7;--mute:#a3a9b5;--run:#ff5a1f;--runInk:#1a0b02;--walk:#1d3fd6;--good:#3ddc84;--warn:#ffcc33;--bad:#ff6b6b}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--asph);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+:root:has(body.locked),body.locked{overflow:hidden;overscroll-behavior:none}
 .num{font-family:"Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 button,input,select{font:inherit;font-size:16px;color:inherit}
-button{min-height:48px;border:0;border-radius:14px;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button{min-height:48px;border:0;border-radius:14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
 
 <style>
-.top{display:flex;align-items:center;justify-content:space-between;padding:10px 16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px}
 .top h1{margin:0;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.01em}
-.top button{background:var(--panel);padding:0 16px;min-height:44px}
+.top div{display:flex;gap:6px}
+.top button{background:var(--panel);padding:0 12px;min-height:44px;font-size:15px}
+.top #rst.arm{background:var(--bad);color:#2a0000}
 .phase{margin:0 12px;border-radius:22px;padding:18px 20px 16px;background:#2a2d34;color:var(--ink);transition:background .35s}
 .phase.run{background:var(--run);color:var(--runInk)}
 .phase.walk{background:var(--walk);color:#fff}
@@ -44,7 +49,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
 .bar i{display:block;height:100%;width:0;background:currentColor;opacity:.75}
 .nx{margin-top:8px;font-size:16px;opacity:.9;text-align:center}
 </style>
-<header class="top"><h1>Run/Walk Pacer</h1><button id="setBtn" aria-label="Settings">Settings</button></header>
+<header class="top"><h1>Run/Walk Pacer</h1><div><button id="lastBtn" hidden>Results</button><button id="rst">Reset</button><button id="setBtn" aria-label="Settings">Settings</button></div></header>
 <section class="phase" id="phase" aria-live="polite">
   <div class="pl"><b id="phName">READY</b><span id="phInt" class="num">Interval 0</span></div>
   <div class="cd num" id="cd">4:00</div>
@@ -78,19 +83,22 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
 </section>
 
 <style>
-.ctl{margin:auto 12px 0;padding:4px 0 14px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
-.ctl button{min-height:64px;font:700 22px/1 "Barlow Condensed",sans-serif}
+.ctl{margin:auto 12px 0;padding:4px 0 14px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+.ctl button{min-height:64px;font:700 22px/1 "Barlow Condensed",sans-serif;display:flex;align-items:center;justify-content:center;gap:8px}
 #go{background:var(--ink);color:var(--asph)}
 #go.pause{background:var(--warn);color:#201800}
 #mile{background:#3a3f49}
-#rst{background:transparent;border:2px solid var(--line);color:var(--mute)}
-#rst.arm{border-color:var(--bad);color:var(--bad)}
+#lockBtn{background:#3a3f49}
+#end{background:transparent;border:2px solid var(--line);color:var(--ink)}
+#end.arm{border-color:var(--bad);color:var(--bad)}
+#end:disabled{opacity:.35;cursor:default}
 .msg{margin:0 14px 12px;color:var(--mute);font-size:14px;min-height:20px}
 </style>
 <section class="ctl">
   <button id="go">Start</button>
   <button id="mile" title="Tap at each mile marker">Mile ✓</button>
-  <button id="rst">Reset</button>
+  <button id="lockBtn"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>Lock screen</button>
+  <button id="end">End</button>
 </section>
 <p class="msg" id="msg">GPS: off until you press Start.</p>
 
@@ -104,7 +112,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
 .grid label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
 .grid input[type=text]{background:var(--asph);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;font-family:"Barlow Condensed",sans-serif;font-size:22px}
 .tog{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink)!important;flex-direction:row!important}
-.tog input{width:22px;height:22px;accent-color:var(--run)}
+.tog input{width:22px;height:22px;flex:none;accent-color:var(--run)}
 .pre{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
 .pre button{background:var(--asph);border:1px solid var(--line);padding:0 12px;min-height:44px;font-size:15px}
 .done{width:100%;margin-top:14px;background:var(--run);color:var(--runInk);font-weight:600}
@@ -126,29 +134,152 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
    <label>Goal finish time<input type="text" id="iGoal" inputmode="numeric" placeholder="3:55:00"></label>
    <label>Race distance (mi)<input type="text" id="iDist" inputmode="decimal" placeholder="26.2"></label>
    <label>Pace tolerance (sec)<input type="text" id="iTol" inputmode="numeric" placeholder="10"></label>
+   <label>Unlock code (4 digits)<input type="text" id="iCode" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="set on first lock"></label>
+   <label class="tog"><input type="checkbox" id="iLkMile"> Hold for Mile ✓ on lock screen</label>
    <label class="tog"><input type="checkbox" id="iGps"> Use GPS</label>
    <label class="tog"><input type="checkbox" id="iVoice"> Spoken cues (pauses music)</label>
    <label class="tog"><input type="checkbox" id="iBeep"> Beeps</label>
    <label class="tog"><input type="checkbox" id="iVib"> Vibrate</label>
   </div>
   <p class="tip">Music: with spoken cues off, the beeps play over Spotify or Apple Music instead of pausing it. On iPhone, the ring/silent switch must be on ring to hear the beeps. Keep the screen on and the page open: phones pause web pages when the screen locks. Tap “Mile ✓” at each race marker to correct GPS drift, or to track pace with GPS off.</p>
+  <p class="tip">Lock screen: blocks every touch on the page until you enter your code; beeps, cues and GPS keep running. It can't stop the phone's own swipe gestures (home, back, app switcher). For that, on iPhone turn on Guided Access (Settings › Accessibility › Guided Access) and triple-click the side button while this page is open; on Android, pin the app. Forgot your code? Reload the page: the run carries on.</p>
   <button class="done" id="done">Done</button>
  </div>
 </div>
 </div>
 
+<style>
+.lock{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));background:#2a2d34;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;transition:background .35s}
+.lock.run{background:var(--run);color:var(--runInk)}
+.lock.walk{background:var(--walk);color:#fff}
+.lock .pl b{font-size:clamp(44px,13vw,64px)}
+.lkCd{font-size:clamp(120px,44vw,240px);line-height:.95;font-weight:700;text-align:center;margin:10px 0 8px}
+.lkSt{font:700 clamp(30px,9vw,44px)/1.1 "Barlow Condensed",sans-serif;text-align:center;margin:12px 0 4px}
+.lkStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.lkStats div{background:rgba(0,0,0,.2);border-radius:14px;padding:8px 10px}
+.lkStats small{display:block;font-size:13px;opacity:.85}
+.lkStats .num{font-size:30px;font-weight:700;line-height:1.1}
+.lkBot{margin-top:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding-top:12px}
+.lkBot button{min-height:60px;background:rgba(0,0,0,.28);color:inherit;font:700 20px/1 "Barlow Condensed",sans-serif;display:flex;align-items:center;justify-content:center;gap:8px}
+#lkMile[hidden]+#lkOpen{grid-column:span 2}
+.hold{position:relative;overflow:hidden}
+.hold span{position:relative}
+.hold i{position:absolute;inset:0 auto 0 0;width:0;background:currentColor;opacity:.25}
+.hold.holding i{width:100%;transition:width 1.2s linear}
+.pad{margin-top:auto;padding-top:12px}
+.pad p{margin:0 0 8px;text-align:center;font:700 22px/1.2 "Barlow Condensed",sans-serif}
+.dots{display:flex;justify-content:center;gap:14px;margin-bottom:12px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid currentColor}
+.dots i.on{background:currentColor}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.keys button{min-height:58px;background:rgba(0,0,0,.28);color:inherit;font:700 28px/1 "Barlow Condensed",sans-serif}
+.keys button.sm{font-size:18px}
+.shake{animation:shk .3s}
+@keyframes shk{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+</style>
+<div class="lock" id="lock" role="dialog" aria-modal="true" aria-label="Screen locked" hidden>
+  <div class="pl"><b id="lkName">READY</b><span id="lkInt" class="num">Interval 0</span></div>
+  <div class="lkCd num" id="lkCd">4:00</div>
+  <div class="bar"><i id="lkProg"></i></div>
+  <div class="nx" id="lkNx"></div>
+  <div class="lkSt" id="lkSt"></div>
+  <div class="lkStats">
+    <div><small>Elapsed</small><span class="num" id="lkEl">0:00</span></div>
+    <div><small>Miles</small><span class="num" id="lkDi">0.00</span></div>
+    <div><small id="lkPl">Run pace</small><span class="num" id="lkPace">–:––</span></div>
+  </div>
+  <div class="lkBot" id="lkBot">
+    <button class="hold" id="lkMile"><i></i><span>Hold for Mile ✓</span></button>
+    <button id="lkOpen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>Unlock</button>
+  </div>
+  <div class="pad" id="pad" hidden>
+    <p id="padMsg">Enter your code</p>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="keys" id="keys">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="x" class="sm">Cancel</button><button data-k="0">0</button><button data-k="b" class="sm" aria-label="Delete">Delete</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.res{position:fixed;inset:0;z-index:20;background:var(--asph);overflow:auto;overscroll-behavior:contain}
+.rc{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+.rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rh h2{margin:0;font:700 36px/1.05 "Barlow Condensed",sans-serif}
+.rh span{color:var(--mute);font-size:15px}
+.hero{margin:12px 0;background:var(--run);color:var(--runInk);border-radius:22px;padding:16px 18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hero small{display:block;font-size:14px;font-weight:600;opacity:.8}
+.hero b{display:block;font:700 clamp(28px,8.5vw,44px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rgrid div{background:var(--panel);border-radius:14px;padding:10px 12px}
+.rgrid small{display:block;color:var(--mute);font-size:13px}
+.rgrid .num{font-size:26px;font-weight:700;line-height:1.1}
+.res h3{margin:20px 0 6px;font:700 24px/1.1 "Barlow Condensed",sans-serif}
+.res .note{margin:4px 0 0;color:var(--mute);font-size:14px}
+.res table{width:100%;border-collapse:collapse;font-size:16px}
+.res th{text-align:right;color:var(--mute);font-weight:600;font-size:13px;padding:6px 6px;border-bottom:1px solid var(--line)}
+.res td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);font-family:"Barlow Condensed",sans-serif;font-size:19px;font-variant-numeric:tabular-nums}
+.res th:first-child,.res td:first-child{text-align:left}
+.res td.ph{font-family:Barlow,sans-serif;font-size:14px;font-weight:600;text-align:left}
+.ph i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--run)}
+.ph.walk i{background:var(--walk)}
+.res details{margin-top:14px;background:var(--panel);border-radius:14px;padding:4px 12px 8px}
+.res summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.dl{display:grid;gap:8px}
+.dl div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;background:var(--panel);border-radius:14px;padding:8px 8px 8px 14px}
+.dl b{display:block;font-weight:600}
+.dl small{color:var(--mute);font-size:13px}
+.dl button{min-height:44px;padding:0 14px;background:#3a3f49;font-weight:600}
+.dl button.sv{background:var(--ink);color:var(--asph)}
+.dl button:disabled{opacity:.35;cursor:default}
+.ract{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:18px}
+.ract button{min-height:56px;font:700 22px/1 "Barlow Condensed",sans-serif;background:var(--panel)}
+.ract #rNew{background:var(--run);color:var(--runInk)}
+</style>
+<div class="res" id="res" role="dialog" aria-modal="true" aria-labelledby="resH" hidden>
+ <div class="rc">
+  <div class="rh"><h2 id="resH">Run complete</h2><span id="rDate"></span></div>
+  <div class="hero">
+    <div><small>Time</small><b id="rT">0:00</b></div>
+    <div><small>Miles</small><b id="rD">0.00</b></div>
+    <div><small>Avg pace</small><b id="rP">–:––</b></div>
+  </div>
+  <div class="rgrid">
+    <div><small>Run segments, avg pace</small><span class="num" id="rRun">–:––</span></div>
+    <div><small>Walk segments, avg pace</small><span class="num" id="rWalk">–:––</span></div>
+    <div><small>Run/walk intervals</small><span class="num" id="rN">0</span></div>
+    <div><small>vs goal pace</small><span class="num" id="rVs">—</span></div>
+  </div>
+  <p class="note" id="rPaceNote"></p>
+  <h3>Mile splits</h3>
+  <div id="rMiles"></div>
+  <details id="rIntBox"><summary id="rIntSum">Interval log</summary><div id="rInt"></div></details>
+  <h3>Save your data</h3>
+  <div class="dl" id="dl"></div>
+  <p class="note" id="dlMsg" aria-live="polite">Each file opens in Excel, Numbers or Google Sheets. Times are in seconds and as h:mm:ss.</p>
+  <div class="ract"><button id="rClose">Close</button><button id="rNew">New run</button></div>
+ </div>
+</div>
+
 <script>
 {
 const $=id=>document.getElementById(id);
-const DEF={run:240,walk:30,pace:512,goal:14100,dist:26.2,tol:10,gps:true,voice:false,mix:true,beep:true,vib:true};
+const DEF={run:240,walk:30,pace:512,goal:14100,dist:26.2,tol:10,gps:true,voice:false,mix:true,beep:true,vib:true,code:'',lkMile:true};
 let cfg={...DEF};
+const saveCfg=()=>{try{localStorage.setItem('rwp-cfg',JSON.stringify(cfg))}catch(e){}};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('rwp-cfg')||'{}'))}catch(e){}
-if(!cfg.mix){cfg.voice=false;cfg.mix=true;try{localStorage.setItem('rwp-cfg',JSON.stringify(cfg))}catch(e){}}
-const S0=()=>({running:false,startTs:0,acc:0,dist:0,refT:0,marks:[],segD:0,segT:0,lastKey:null,lastPip:null,lastSeg:null});
+if(!cfg.mix){cfg.voice=false;cfg.mix=true;saveCfg()}
+const S0=()=>({running:false,startTs:0,acc:0,dist:0,refT:0,marks:[],segD:0,segT:0,lastKey:null,lastPip:null,lastSeg:null,segs:[],trk:[],pn:null,pph:null,pt0:0,pd0:0,ended:false,wall0:0,wall1:0});
 let st=S0();
 try{const s=JSON.parse(localStorage.getItem('rwp-state')||'null');if(s)Object.assign(st,s,{lastKey:null,lastPip:null})}catch(e){}
+let LAST=null;
+try{LAST=JSON.parse(localStorage.getItem('rwp-last')||'null')}catch(e){}
 
 const fmt=s=>{if(!isFinite(s)||s<0)return'–:––';s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const fmtH=s=>{if(!isFinite(s))return'';const neg=s<0;s=Math.round(Math.abs(s));return(neg?'-':'')+`${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};
 const parse=v=>{const p=String(v).trim().split(':').map(Number);if(p.some(isNaN)||!p.length)return null;return p.reduce((a,b)=>a*60+b,0)};
 const say=t=>{if(!cfg.voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
 const spoken=s=>{s=Math.round(Math.abs(s));const m=Math.floor(s/60),x=s%60;return(m?m+(m>1?' minutes ':' minute '):'')+(x||!m?x+' seconds':'')};
@@ -178,6 +309,8 @@ function onPos(p){
   if(d*1609<Math.max(3,c.accuracy*.25))return;           // jitter: wait for real movement
   if(dt>0&&d/dt>.0125){last={...pt,t:p.timestamp};return} // >45 mph: a jump, skip it
   st.dist+=d;st.refT=el();last={...pt,t:p.timestamp};
+  const tl=st.trk[st.trk.length-1];                      // track point every 5 s for the CSV
+  if(!tl||st.refT-tl[0]>=5)st.trk.push([+st.refT.toFixed(1),+pt.lat.toFixed(6),+pt.lon.toFixed(6),Math.round(c.accuracy*3.281),+st.dist.toFixed(3)]);
 }
 
 /* ---------- cues on phase change ---------- */
@@ -195,29 +328,38 @@ function change(ph,n,e){
 }
 
 /* ---------- render loop ---------- */
+const lock=$('lock'),app=$('app'),res=$('res');
 function tick(){
   const e=el(),cyc=cfg.run+cfg.walk,n=Math.floor(e/cyc),pos=e-n*cyc;
   const ph=pos<cfg.run?'run':'walk',left=ph==='run'?cfg.run-pos:cyc-pos,len=ph==='run'?cfg.run:cfg.walk;
   const key=n+ph;
-  if(st.running&&key!==st.lastKey){if(st.lastKey!==null)change(ph,n,e);else if(ph==='run'&&st.segT===0&&e<2){st.segD=st.dist;st.segT=e}st.lastKey=key}
+  if(st.running&&key!==st.lastKey){
+    // interval log: close the segment that just finished, open this one
+    if(st.pn!==n||st.pph!==ph){
+      if(st.pn!==null){const end=st.pn*cyc+(st.pph==='run'?cfg.run:cyc);st.segs.push({n:st.pn+1,ph:st.pph,t0:st.pt0,t1:Math.min(end,e),d0:st.pd0,d1:st.dist})}
+      st.pn=n;st.pph=ph;st.pt0=n*cyc+(ph==='walk'?cfg.run:0);st.pd0=st.dist;
+    }
+    if(st.lastKey!==null)change(ph,n,e);else if(ph==='run'&&st.segT===0&&e<2){st.segD=st.dist;st.segT=e}
+    st.lastKey=key;
+  }
   const pip=Math.ceil(left);
   if(st.running&&left<=3.05&&pip!==st.lastPip&&pip>0){st.lastPip=pip;beep(ph==='run'?600:760,.07)}
   const started=st.running||st.acc>0;
   const box=$('phase');box.className='phase'+(started?' '+ph:'');
-  $('phName').textContent=started?(ph==='run'?'RUN':'WALK'):'READY';
-  $('phInt').textContent=`Interval ${started?n+1:0}`;
-  $('cd').textContent=fmt(started?left:cfg.run);
-  $('prog').style.width=(started?(1-left/len)*100:0)+'%';
-  $('nx').textContent=!started?'Press Start at the start line':(st.running?`Next: ${ph==='run'?'walk '+fmt(cfg.walk):'run '+fmt(cfg.run)}`:'Paused');
+  const name=started?(ph==='run'?'RUN':'WALK'):'READY',intv=`Interval ${started?n+1:0}`,cdTxt=fmt(started?left:cfg.run),prog=(started?(1-left/len)*100:0)+'%';
+  const nx=!started?'Press Start at the start line':st.ended?'Finished':(st.running?`Next: ${ph==='run'?'walk '+fmt(cfg.walk):'run '+fmt(cfg.run)}`:'Paused');
+  $('phName').textContent=name;$('phInt').textContent=intv;$('cd').textContent=cdTxt;$('prog').style.width=prog;$('nx').textContent=nx;
 
   // pace for this run segment (or last one while walking)
   let seg=null,lab='This run segment';
   if(ph==='run'&&started){if(e-st.segT>=20&&st.dist-st.segD>.02)seg=(st.refT-st.segT)/(st.dist-st.segD)}
   else if(started){seg=st.lastSeg;lab='Last run segment'}
+  if(!(seg>0))seg=null;
   $('paceLab').textContent=lab;$('segPace').textContent=fmt(seg);
-  const sEl=$('paceSt');
-  if(seg){const d=seg-cfg.pace;sEl.textContent=d>cfg.tol?'Speed up':d<-cfg.tol?'Ease off':'On pace';sEl.className='st '+(d>cfg.tol?'slow':d<-cfg.tol?'fast':'good')}
-  else{sEl.textContent=ph==='run'&&started&&st.running?'Settling…':'—';sEl.className='st'}
+  const sEl=$('paceSt');let stTxt,stCls='st';
+  if(seg){const d=seg-cfg.pace;stTxt=d>cfg.tol?'Speed up':d<-cfg.tol?'Ease off':'On pace';stCls='st '+(d>cfg.tol?'slow':d<-cfg.tol?'fast':'good')}
+  else stTxt=ph==='run'&&started&&st.running?'Settling…':'—';
+  sEl.textContent=stTxt;sEl.className=stCls;
   $('paceTg').textContent='target '+fmt(cfg.pace);
 
   $('sEl').textContent=fmt(e);$('sDi').textContent=st.dist.toFixed(2);
@@ -229,51 +371,186 @@ function tick(){
   if(ok){const diff=cfg.goal*st.dist/cfg.dist-st.refT;vs.textContent=(diff>=0?'+':'−')+fmt(Math.abs(diff))+(diff>=0?' ahead':' behind');vs.className='num '+(diff>=0?'ahead':'behind')}
   else{vs.textContent='—';vs.className='num'}
   $('msg').textContent=(wakeNote?wakeNote+' · ':'')+gpsNote;
+
+  if(!lock.hidden){
+    lock.className='lock'+(started?' '+ph:'');
+    $('lkName').textContent=name;$('lkInt').textContent=intv;$('lkCd').textContent=cdTxt;$('lkProg').style.width=prog;$('lkNx').textContent=nx;
+    $('lkSt').textContent=stTxt==='—'?'':stTxt;
+    $('lkEl').textContent=fmt(e);$('lkDi').textContent=st.dist.toFixed(2);
+    $('lkPl').textContent=ph==='run'?'Run pace':'Last run';$('lkPace').textContent=fmt(seg);
+    $('lkMile').hidden=!cfg.lkMile||!started||st.ended;
+  }
 }
 setInterval(tick,250);
 setInterval(()=>{if(st.running)save()},5000);
 
 /* ---------- screen wake lock ---------- */
 let wake=null,wakeNote='';
-async function lock(){try{if('wakeLock'in navigator){wake=await navigator.wakeLock.request('screen');wakeNote='Screen stays on'}else wakeNote='Set auto-lock to Never while running'}catch(e){wakeNote='Set auto-lock to Never while running'}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&st.running)lock()});
+async function wakeOn(){try{if('wakeLock'in navigator){wake=await navigator.wakeLock.request('screen');wakeNote='Screen stays on'}else wakeNote='Set auto-lock to Never while running'}catch(e){wakeNote='Set auto-lock to Never while running'}}
+function wakeOff(){try{wake&&wake.release()}catch(e){}wake=null;wakeNote=''}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&st.running)wakeOn()});
 
 /* ---------- controls ---------- */
-const go=$('go');
-function setGo(){go.textContent=st.running?'Pause':(st.acc>0?'Resume':'Start');go.classList.toggle('pause',st.running)}
+const go=$('go'),endB=$('end');
+function setGo(){
+  go.textContent=st.ended?'New run':st.running?'Pause':(st.acc>0?'Resume':'Start');
+  go.classList.toggle('pause',st.running);
+  endB.disabled=st.ended||!(st.running||st.acc>0);
+  $('lastBtn').hidden=!LAST;
+}
 go.addEventListener('click',()=>{
+  if(st.ended){newRun();return}
   try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}  // mix beeps with other apps' music
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
-  if(st.running){st.acc+=Date.now()-st.startTs;st.running=false;last=null;try{wake&&wake.release()}catch(e){}wake=null;wakeNote='';say('Paused')}
-  else{const first=st.acc===0;st.startTs=Date.now();st.running=true;gpsOn();lock();if(first){beep(990,.3,1);say('Go. Run.');st.segT=0;st.segD=st.dist}else say('Resumed')}
+  if(st.running){st.acc+=Date.now()-st.startTs;st.running=false;last=null;wakeOff();say('Paused')}
+  else{const first=st.acc===0;st.startTs=Date.now();st.running=true;gpsOn();wakeOn();if(first){st.wall0=Date.now();beep(990,.3,1);say('Go. Run.');st.segT=0;st.segD=st.dist}else say('Resumed')}
   setGo();save();tick();
 });
-$('mile').addEventListener('click',()=>{
-  if(!st.running&&st.acc===0)return;
+function markMile(){
+  if(st.ended||(!st.running&&st.acc===0))return false;
   const e=el(),m=st.marks.length+1,prev=st.marks.length?st.marks[st.marks.length-1]:0;
   st.marks.push(e);
   const d=st.dist-st.segD;st.dist=m;st.segD=m-Math.max(0,d);st.refT=e;
   const split=e-prev,diff=cfg.goal*m/cfg.dist-e;
   beep(700,.1,1);vib(80);
   say(`Mile ${m}. Split ${spoken(split)}. ${spoken(diff)} ${diff>=0?'ahead':'behind'}.`);
-  save();tick();
+  save();tick();return true;
+}
+$('mile').addEventListener('click',markMile);
+function arm(btn,label,fn){
+  let t=null;
+  btn.addEventListener('click',()=>{
+    if(btn.disabled)return;
+    if(!btn.classList.contains('arm')){btn.classList.add('arm');btn.textContent='Sure?';t=setTimeout(()=>{btn.classList.remove('arm');btn.textContent=label},3000);return}
+    clearTimeout(t);btn.classList.remove('arm');btn.textContent=label;fn();
+  });
+}
+function newRun(){gpsOff();wakeOff();st=S0();try{localStorage.removeItem('rwp-state')}catch(e){}gpsNote='GPS: off until you press Start.';closeResults();setGo();tick()}
+arm($('rst'),'Reset',newRun);
+arm(endB,'End',endRun);
+function endRun(){
+  const e=el();
+  if(st.running){st.acc+=Date.now()-st.startTs;st.running=false}
+  if(st.pn!==null){st.segs.push({n:st.pn+1,ph:st.pph,t0:st.pt0,t1:e,d0:st.pd0,d1:st.dist});st.pn=null}
+  st.ended=true;st.wall1=Date.now();
+  gpsOff();wakeOff();unlockScreen();
+  beep(990,.5,1);vib([200,100,200]);say(`Run complete. ${st.dist.toFixed(1)} miles in ${spoken(e)}.`);
+  LAST={cfg:{...cfg},st:JSON.parse(JSON.stringify(st))};
+  try{localStorage.setItem('rwp-last',JSON.stringify(LAST))}catch(err){try{localStorage.setItem('rwp-last',JSON.stringify({cfg:LAST.cfg,st:{...LAST.st,trk:[]}}))}catch(e2){}}
+  save();setGo();tick();openResults(LAST);
+}
+
+/* ---------- lock screen ---------- */
+const pad=$('pad'),dots=$('dots'),padMsg=$('padMsg'),lkOpen=$('lkOpen');
+let padMode='',entry='',padT=null;
+const drawDots=()=>[...dots.children].forEach((d,i)=>d.classList.toggle('on',i<entry.length));
+function bumpPad(){clearTimeout(padT);padT=setTimeout(()=>{if(padMode==='set')unlockScreen();else closePad()},15000)}
+function openPad(m){padMode=m;entry='';drawDots();padMsg.textContent=m==='set'?'Choose a 4-digit unlock code':'Enter your code';pad.hidden=false;$('lkBot').hidden=true;bumpPad()}
+function closePad(){clearTimeout(padT);pad.hidden=true;$('lkBot').hidden=false;padMode='';entry=''}
+function lockScreen(){
+  lock.hidden=false;document.body.classList.add('locked');app.inert=true;closePad();
+  if(!cfg.code)openPad('set');
+  try{const r=document.documentElement,f=r.requestFullscreen||r.webkitRequestFullscreen;if(f){const p=f.call(r,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}}catch(e){}
+  vib(60);tick();
+}
+function unlockScreen(){
+  if(lock.hidden)return;
+  closePad();lock.hidden=true;document.body.classList.remove('locked');app.inert=!res.hidden;
+  try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}
+}
+$('lockBtn').addEventListener('click',lockScreen);
+lkOpen.addEventListener('click',()=>openPad('unlock'));
+$('keys').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||padMode==='done')return;
+  const k=b.dataset.k;
+  if(k==='x'){padMode==='set'?unlockScreen():closePad();return}
+  if(k==='b'){entry=entry.slice(0,-1);drawDots();bumpPad();return}
+  if(entry.length>=4)return;
+  entry+=k;drawDots();bumpPad();
+  if(entry.length<4)return;
+  if(padMode==='set'){cfg.code=entry;saveCfg();padMsg.textContent=`Locked. Your code is ${entry}`;padMode='done';setTimeout(closePad,2200)}
+  else if(entry===cfg.code)unlockScreen();
+  else{padMsg.textContent='Wrong code';vib(200);pad.classList.remove('shake');void pad.offsetWidth;pad.classList.add('shake');entry='';setTimeout(drawDots,250)}
 });
-let armT=null;const rst=$('rst');
-rst.addEventListener('click',()=>{
-  if(!rst.classList.contains('arm')){rst.classList.add('arm');rst.textContent='Sure?';armT=setTimeout(()=>{rst.classList.remove('arm');rst.textContent='Reset'},3000);return}
-  clearTimeout(armT);rst.classList.remove('arm');rst.textContent='Reset';
-  gpsOff();st=S0();try{localStorage.removeItem('rwp-state')}catch(e){}gpsNote='GPS: off until you press Start.';setGo();tick();
+// swallow stray gestures while locked: no scrolling, zooming, pull-to-refresh or long-press menus
+lock.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+lock.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>{if(!lock.hidden)e.preventDefault()});
+const hm=$('lkMile'),hmTxt=hm.querySelector('span');let holdT=null;
+hm.addEventListener('pointerdown',e=>{
+  e.preventDefault();if(holdT)return;hm.classList.add('holding');
+  holdT=setTimeout(()=>{holdT=null;hm.classList.remove('holding');if(markMile()){hmTxt.textContent=`Mile ${st.marks.length} ✓`;setTimeout(()=>hmTxt.textContent='Hold for Mile ✓',3000)}},1200);
 });
+['pointerup','pointercancel','pointerleave'].forEach(t=>hm.addEventListener(t,()=>{clearTimeout(holdT);holdT=null;hm.classList.remove('holding')}));
+
+/* ---------- results + CSV ---------- */
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+function trackSplits(trk){const out=[];let k=1;for(let i=1;i<trk.length;i++){const[a,b]=[trk[i-1],trk[i]];while(b[4]>=k){const f=b[4]>a[4]?(k-a[4])/(b[4]-a[4]):1;out.push(a[0]+f*(b[0]-a[0]));k++}}return out}
+function splits(R){const s=R.st;return s.marks.length?{src:'Mile ✓ taps',t:s.marks}:{src:'GPS',t:trackSplits(s.trk||[])}}
+function phasePaces(R){
+  const segs=R.st.segs||[],pace=ph=>{const g=segs.filter(x=>x.ph===ph),d=sum(g,x=>Math.max(0,x.d1-x.d0)),t=sum(g,x=>x.t1-x.t0);return d>.05?t/d:null};
+  return{run:pace('run'),walk:pace('walk'),n:segs.filter(x=>x.ph==='run').length}
+}
+const stamp=R=>{const d=new Date(R.st.wall0||R.st.wall1||Date.now());return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const CSV={
+  int:R=>{const c=R.cfg;return['interval,phase,start_s,end_s,duration_s,duration,miles,pace,pace_s_per_mi,vs_target'].concat((R.st.segs||[]).map(g=>{const t=g.t1-g.t0,d=Math.max(0,g.d1-g.d0),p=d>.01?t/d:null,v=p&&g.ph==='run'?(p-c.pace>c.tol?'slow':p-c.pace<-c.tol?'fast':'on pace'):'';return[g.n,g.ph,g.t0.toFixed(1),g.t1.toFixed(1),t.toFixed(1),fmtH(t),d.toFixed(3),p?fmtH(p):'',p?Math.round(p):'',v].join(',')})).join('\n')},
+  mile:R=>{const c=R.cfg,sp=splits(R);return['mile,source,elapsed_s,elapsed,split_s,split,goal_elapsed_s,ahead_s'].concat(sp.t.map((t,i)=>{const s=t-(i?sp.t[i-1]:0),g=c.goal*(i+1)/c.dist;return[i+1,sp.src==='GPS'?'gps':'tap',t.toFixed(1),fmtH(t),s.toFixed(1),fmtH(s),g.toFixed(1),(g-t).toFixed(1)].join(',')})).join('\n')},
+  trk:R=>{const c=R.cfg,cyc=c.run+c.walk;return['elapsed_s,elapsed,lat,lon,accuracy_ft,miles,phase,interval'].concat((R.st.trk||[]).map(p=>{const n=Math.floor(p[0]/cyc);return[p[0],fmtH(p[0]),p[1],p[2],p[3],p[4],p[0]-n*cyc<c.run?'run':'walk',n+1].join(',')})).join('\n')}
+};
+const FILES=[{k:'int',name:'Intervals',what:R=>`${(R.st.segs||[]).length} run and walk segments`},{k:'mile',name:'Mile splits',what:R=>{const s=splits(R);return`${s.t.length} mile${s.t.length===1?'':'s'}, from ${s.src}`}},{k:'trk',name:'GPS track',what:R=>`${(R.st.trk||[]).length} points, one every 5 s`}];
+let DL=null;
+try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+const dlMsg=$('dlMsg');
+async function saveFile(name,text){
+  if(DL){try{await DL.save({filename:name,data:text});dlMsg.textContent=`Saved ${name}.`;return}catch(e){if(e&&(e.code==='declined'||e.code==='rate_limited')){dlMsg.textContent=e.code==='declined'?'Save cancelled.':'One moment, then try again.';return}}}
+  try{const f=new File([text],name,{type:'text/csv'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});dlMsg.textContent=`Shared ${name}.`;return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);dlMsg.textContent=`Downloading ${name}. If nothing appears, use Copy and paste into a sheet.`}catch(e){dlMsg.textContent='Saving isn’t allowed here: use Copy and paste into a sheet.'}
+}
+async function copyText(text,name){
+  try{await navigator.clipboard.writeText(text);dlMsg.textContent=`${name} copied: paste it into a spreadsheet.`;return}catch(e){}
+  try{const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();dlMsg.textContent=ok?`${name} copied: paste it into a spreadsheet.`:'Copy was blocked here.'}catch(e){dlMsg.textContent='Copy was blocked here.'}
+}
+let SHOWN=null;
+function openResults(R){
+  SHOWN=R;const s=R.st,c=R.cfg,T=s.acc/1000,D=s.dist,PT=s.refT>0?s.refT:T; // pace time: when the distance was last known
+  const d0=new Date(s.wall0||s.wall1||Date.now());
+  $('rDate').textContent=d0.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+' · '+d0.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  $('rT').textContent=fmt(T);$('rD').textContent=D.toFixed(2);$('rP').textContent=D>.1?fmt(PT/D):'–:––';
+  const pp=phasePaces(R),gps=(s.trk||[]).length>=10;
+  $('rRun').textContent=gps?fmt(pp.run):'–:––';$('rWalk').textContent=gps?fmt(pp.walk):'–:––';$('rN').textContent=pp.n;
+  const rr=$('rRun');rr.className='num'+(gps&&pp.run?(pp.run-c.pace>c.tol?' behind':' ahead'):'');
+  $('rPaceNote').textContent=gps?`Target run pace ${fmt(c.pace)} /mi.`:'Run and walk paces need GPS; with Mile ✓ taps only, see the mile splits.';
+  const vs=$('rVs');
+  if(D>.1){const diff=c.goal*D/c.dist-PT;vs.textContent=(diff>=0?'+':'−')+fmt(Math.abs(diff))+(diff>=0?' ahead':' behind');vs.className='num '+(diff>=0?'ahead':'behind')}else{vs.textContent='—';vs.className='num'}
+  const sp=splits(R);
+  $('rMiles').innerHTML=sp.t.length?`<table><thead><tr><th>Mile</th><th>Split</th><th>Time</th><th>vs goal</th></tr></thead><tbody>${sp.t.map((t,i)=>{const split=t-(i?sp.t[i-1]:0),g=c.goal*(i+1)/c.dist-t;return`<tr><td>${i+1}</td><td>${fmt(split)}</td><td>${fmt(t)}</td><td class="${g>=0?'ahead':'behind'}">${g>=0?'+':'−'}${fmt(Math.abs(g))}</td></tr>`}).join('')}</tbody></table><p class="note">From ${sp.src}.</p>`:'<p class="note">No full miles recorded.</p>';
+  const segs=s.segs||[];
+  $('rIntSum').textContent=`Interval log (${segs.length} segments)`;$('rIntBox').hidden=!segs.length;
+  $('rInt').innerHTML=`<table><thead><tr><th>#</th><th>Phase</th><th>Time</th><th>Miles</th><th>Pace</th></tr></thead><tbody>${segs.map(g=>{const t=g.t1-g.t0,d=Math.max(0,g.d1-g.d0);return`<tr><td>${g.n}</td><td class="ph ${g.ph}"><i></i>${g.ph==='run'?'Run':'Walk'}</td><td>${fmt(t)}</td><td>${d.toFixed(2)}</td><td>${d>.01&&gps?fmt(t/d):'–:––'}</td></tr>`}).join('')}</tbody></table>`;
+  $('dl').innerHTML=FILES.map(f=>{const n=f.k==='trk'?(s.trk||[]).length:f.k==='int'?segs.length:sp.t.length;return`<div><span><b>${f.name}</b><small>${f.what(R)}</small></span><button class="sv" data-s="${f.k}"${n?'':' disabled'}>Save</button><button data-c="${f.k}"${n?'':' disabled'}>Copy</button></div>`}).join('');
+  res.hidden=false;app.inert=true;$('rClose').focus({preventScroll:true});res.scrollTop=0;
+}
+function closeResults(){res.hidden=true;app.inert=!lock.hidden}
+$('dl').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||!SHOWN)return;
+  const k=b.dataset.s||b.dataset.c,f=FILES.find(x=>x.k===k),text=CSV[k](SHOWN);
+  if(b.dataset.s)saveFile(`pacer-${stamp(SHOWN)}-${k==='int'?'intervals':k==='mile'?'mile-splits':'gps-track'}.csv`,text);
+  else copyText(text,f.name);
+});
+$('rClose').addEventListener('click',closeResults);
+$('rNew').addEventListener('click',newRun);
+$('lastBtn').addEventListener('click',()=>{if(LAST)openResults(LAST)});
 
 /* ---------- settings ---------- */
 const F={iRun:'run',iWalk:'walk',iPace:'pace',iGoal:'goal'};
-function fill(){for(const k in F)$(k).value=fmt(cfg[F[k]]);$('iDist').value=cfg.dist;$('iTol').value=cfg.tol;$('iGps').checked=cfg.gps;$('iVoice').checked=cfg.voice;$('iBeep').checked=cfg.beep;$('iVib').checked=cfg.vib}
+function fill(){for(const k in F)$(k).value=fmt(cfg[F[k]]);$('iDist').value=cfg.dist;$('iTol').value=cfg.tol;$('iCode').value=cfg.code;$('iLkMile').checked=cfg.lkMile;$('iGps').checked=cfg.gps;$('iVoice').checked=cfg.voice;$('iBeep').checked=cfg.beep;$('iVib').checked=cfg.vib}
 function read(){
   for(const k in F){const v=parse($(k).value);if(v&&v>0)cfg[F[k]]=v}
   const d=parseFloat($('iDist').value);if(d>0)cfg.dist=d;
   const t=parseInt($('iTol').value);if(t>=0)cfg.tol=t;
-  cfg.gps=$('iGps').checked;cfg.voice=$('iVoice').checked;cfg.beep=$('iBeep').checked;cfg.vib=$('iVib').checked;
-  try{localStorage.setItem('rwp-cfg',JSON.stringify(cfg))}catch(e){}
+  const cd=$('iCode').value.trim();if(/^\d{4}$/.test(cd))cfg.code=cd;
+  cfg.lkMile=$('iLkMile').checked;cfg.gps=$('iGps').checked;cfg.voice=$('iVoice').checked;cfg.beep=$('iBeep').checked;cfg.vib=$('iVib').checked;
+  saveCfg();
   if(st.running){cfg.gps?gpsOn():(gpsOff(),gpsNote='GPS off: tap “Mile ✓” at each marker for pace.')}
 }
 document.querySelectorAll('.pre button').forEach(b=>b.addEventListener('click',()=>{const[r,w,p]=b.dataset.p.split(',').map(Number);$('iRun').value=fmt(r);$('iWalk').value=fmt(w);$('iPace').value=fmt(p);$('iGoal').value=fmt(14100);$('iDist').value=26.2}));
@@ -283,8 +560,9 @@ $('done').addEventListener('click',()=>{read();sheet.classList.remove('open');ti
 sheet.addEventListener('click',ev=>{if(ev.target===sheet){read();sheet.classList.remove('open');tick()}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&sheet.classList.contains('open')){read();sheet.classList.remove('open')}});
 
-if(st.running){gpsOn();lock()}
+if(st.running){gpsOn();wakeOn()}
 setGo();tick();
+if(st.ended&&LAST)openResults(LAST);
 }
 </script>
 </body>
