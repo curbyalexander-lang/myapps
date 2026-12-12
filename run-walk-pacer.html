@@ -501,14 +501,34 @@ const FILES=[{k:'int',name:'Intervals',what:R=>`${(R.st.segs||[]).length} run an
 let DL=null;
 try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
 const dlMsg=$('dlMsg');
-async function saveFile(name,text){
+async function saveFile(name,text,mime='text/csv'){
   if(DL){try{await DL.save({filename:name,data:text});dlMsg.textContent=`Saved ${name}.`;return}catch(e){if(e&&(e.code==='declined'||e.code==='rate_limited')){dlMsg.textContent=e.code==='declined'?'Save cancelled.':'One moment, then try again.';return}}}
-  try{const f=new File([text],name,{type:'text/csv'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});dlMsg.textContent=`Shared ${name}.`;return}}catch(e){if(e&&e.name==='AbortError')return}
-  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);dlMsg.textContent=`Downloading ${name}. If nothing appears, use Copy and paste into a sheet.`}catch(e){dlMsg.textContent='Saving isn’t allowed here: use Copy and paste into a sheet.'}
+  try{const f=new File([text],name,{type:mime});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});dlMsg.textContent=`Shared ${name}.`;return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);dlMsg.textContent=`Downloading ${name}.`+(mime==='text/csv'?' If nothing appears, use Copy and paste into a sheet.':'')}catch(e){dlMsg.textContent='Saving isn’t allowed here: use Copy and paste into a sheet.'}
 }
 async function copyText(text,name){
   try{await navigator.clipboard.writeText(text);dlMsg.textContent=`${name} copied: paste it into a spreadsheet.`;return}catch(e){}
   try{const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();dlMsg.textContent=ok?`${name} copied: paste it into a spreadsheet.`:'Copy was blocked here.'}catch(e){dlMsg.textContent='Copy was blocked here.'}
+}
+/* ---------- one workbook: Summary + three data tabs (SheetJS, loaded on first use) ---------- */
+let xlP=null;
+const loadXL=()=>xlP||(xlP=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>{xlP=null;no()};document.head.append(sc)}));
+const aoa=text=>text.split('\n').map(l=>l.split(',').map(v=>v!==''&&!isNaN(v)?+v:v));
+async function saveWorkbook(R){
+  dlMsg.textContent='Building the workbook…';
+  let X;try{X=await loadXL()}catch(e){dlMsg.textContent='Couldn’t load the spreadsheet builder (no connection?). The single CSV files still work.';return}
+  const s=R.st,c=R.cfg,T=s.acc/1000,D=s.dist,PT=s.refT>0?s.refT:T,pp=phasePaces(R),gps=(s.trk||[]).length>=10,d0=new Date(s.wall0||s.wall1||Date.now());
+  const summ=[['Run/Walk Pacer results',''],['Date',d0.toLocaleString()],['Total time',fmtH(T)],['Total time (s)',Math.round(T)],['Miles',+D.toFixed(3)],
+    ['Avg pace /mi',D>.1?fmtH(PT/D):''],['Run segments avg pace /mi',gps&&pp.run?fmtH(pp.run):''],['Walk segments avg pace /mi',gps&&pp.walk?fmtH(pp.walk):''],
+    ['Run/walk intervals',pp.n],['Goal finish',fmtH(c.goal)],['Race distance (mi)',c.dist],['Ahead of goal pace (s)',D>.1?Math.round(c.goal*D/c.dist-PT):''],
+    ['Run interval',fmtH(c.run)],['Walk interval',fmtH(c.walk)],['Target run pace /mi',fmtH(c.pace)],['Pace tolerance (s)',c.tol],['Distance source',gps?'GPS':'Mile ✓ taps']];
+  const wb=X.utils.book_new(),add=(rows,name,w)=>{const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=w.map(x=>({wch:x}));X.utils.book_append_sheet(wb,ws,name)};
+  add(summ,'Summary',[28,22]);
+  add(aoa(CSV.int(R)),'Intervals',[9,7,9,9,11,10,8,9,13,10]);
+  add(aoa(CSV.mile(R)),'Mile splits',[6,8,10,10,8,10,15,9]);
+  add(aoa(CSV.trk(R)),'GPS track',[10,10,11,12,12,8,7,9]);
+  const buf=X.write(wb,{bookType:'xlsx',type:'array'});
+  saveFile(`pacer-${stamp(R)}-run.xlsx`,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 let SHOWN=null;
 function openResults(R){
@@ -527,12 +547,13 @@ function openResults(R){
   const segs=s.segs||[];
   $('rIntSum').textContent=`Interval log (${segs.length} segments)`;$('rIntBox').hidden=!segs.length;
   $('rInt').innerHTML=`<table><thead><tr><th>#</th><th>Phase</th><th>Time</th><th>Miles</th><th>Pace</th></tr></thead><tbody>${segs.map(g=>{const t=g.t1-g.t0,d=Math.max(0,g.d1-g.d0);return`<tr><td>${g.n}</td><td class="ph ${g.ph}"><i></i>${g.ph==='run'?'Run':'Walk'}</td><td>${fmt(t)}</td><td>${d.toFixed(2)}</td><td>${d>.01&&gps?fmt(t/d):'–:––'}</td></tr>`}).join('')}</tbody></table>`;
-  $('dl').innerHTML=FILES.map(f=>{const n=f.k==='trk'?(s.trk||[]).length:f.k==='int'?segs.length:sp.t.length;return`<div><span><b>${f.name}</b><small>${f.what(R)}</small></span><button class="sv" data-s="${f.k}"${n?'':' disabled'}>Save</button><button data-c="${f.k}"${n?'':' disabled'}>Copy</button></div>`}).join('');
+  $('dl').innerHTML=`<div><span><b>Everything, one workbook</b><small>Excel file: Summary, Intervals, Mile splits and GPS track tabs</small></span><button class="sv" id="xlSave">Save .xlsx</button></div>`+FILES.map(f=>{const n=f.k==='trk'?(s.trk||[]).length:f.k==='int'?segs.length:sp.t.length;return`<div><span><b>${f.name}</b><small>${f.what(R)}</small></span><button class="sv" data-s="${f.k}"${n?'':' disabled'}>Save</button><button data-c="${f.k}"${n?'':' disabled'}>Copy</button></div>`}).join('');
   res.hidden=false;app.inert=true;$('rClose').focus({preventScroll:true});res.scrollTop=0;
 }
 function closeResults(){res.hidden=true;app.inert=!lock.hidden}
 $('dl').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b||!SHOWN)return;
+  if(b.id==='xlSave'){saveWorkbook(SHOWN);return}
   const k=b.dataset.s||b.dataset.c,f=FILES.find(x=>x.k===k),text=CSV[k](SHOWN);
   if(b.dataset.s)saveFile(`pacer-${stamp(SHOWN)}-${k==='int'?'intervals':k==='mile'?'mile-splits':'gps-track'}.csv`,text);
   else copyText(text,f.name);
